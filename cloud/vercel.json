@@ -1,0 +1,16 @@
+{
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "framework": null,
+  "redirects": [
+    { "source": "/", "destination": "/login.html", "permanent": false }
+  ],
+  "rewrites": [
+    { "source": "/:page.php", "destination": "/:page.html" }
+  ],
+  "headers": [
+    {
+      "source": "/api/config",
+      "headers": [{ "key": "Cache-Control", "value": "public, max-age=300" }]
+    }
+  ]
+}

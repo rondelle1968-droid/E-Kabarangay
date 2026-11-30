@@ -1,0 +1,19 @@
+{
+  "name": "e-kabarangay-cloud",
+  "private": true,
+  "version": "1.0.0",
+  "type": "module",
+  "description": "E-Kabarangay on Vercel (static HTML/CSS/JS + serverless API) and Supabase (Postgres, Auth, Storage)",
+  "scripts": {
+    "build:login": "cd ../frontend && npm run build -- --outDir ../cloud/dist",
+    "convert-dump": "node scripts/convert-mysql-dump.mjs ../bhps_db.sql supabase/data.sql",
+    "upload-files": "node scripts/upload-files.mjs ../Upload"
+  },
+  "dependencies": {
+    "@supabase/supabase-js": "^2.49.0",
+    "bcryptjs": "^2.4.3"
+  },
+  "engines": {
+    "node": ">=20"
+  }
+}

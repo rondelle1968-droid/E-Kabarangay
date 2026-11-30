@@ -1,0 +1,305 @@
+<!DOCTYPE html>
+<html lang="en" class="ek-loading">
+<head>
+    <style>html.ek-loading body{visibility:hidden}</style>
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+    <script src="/api/config"></script>
+    <script src="js/ek.js"></script>
+    <script src="js/ek-dialog.js"></script>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Manage Household and Family | Admin</title>
+    <link rel="stylesheet" href="admin_portal-style.css">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css">
+    <style>
+        .unified-card { background: white; padding: 25px; border-radius: 12px; box-shadow: 0 4px 15px rgba(0,0,0,0.08); margin-top: 10px; }
+        
+        .flex-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 25px; }
+        
+        .btn-m { padding: 8px 15px; font-size: 0.85rem; border-radius: 6px; cursor: pointer; border: none; font-weight: 600; display: inline-flex; align-items: center; gap: 8px; transition: all 0.2s; text-decoration: none; }
+        .btn-primary { background: var(--admin-blue); color: white; }
+        .btn-success { background: var(--nav-green); color: white; }
+        
+        .action-group { display: flex; align-items: center; gap: 10px; }
+        .btn-icon { background: transparent; border: none; cursor: pointer; font-size: 1rem; transition: color 0.2s; outline: none; padding: 5px; }
+        .btn-trash { color: #b2bec3; }
+        .btn-trash:hover { color: #e74c3c; }
+        .btn-manage { color: var(--admin-blue); }
+        .btn-manage:hover { color: #074b83; }
+
+        .hh-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(380px, 1fr)); gap: 20px; }
+        .hh-card { background: white; border-radius: 12px; box-shadow: 0 4px 12px rgba(0,0,0,0.06); border-top: 5px solid var(--admin-blue); }
+        .hh-header { padding: 15px 20px; border-bottom: 1px solid #f1f1f1; display: flex; justify-content: space-between; align-items: center; }
+        .hh-header h3 { margin: 0; font-size: 1.1rem; color: #2d3436; }
+        
+        .hh-body { padding: 15px 20px; }
+
+        .fam-box { background: #fdfdfd; border-radius: 10px; margin-top: 15px; padding: 12px; border: 1px solid #eee; position: relative; }
+        .fam-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px; padding-bottom: 8px; border-bottom: 1px dashed #ddd; }
+        .fam-id { font-weight: 800; color: #636e72; font-size: 0.8rem; letter-spacing: 0.5px; }
+        
+        .member-row { display: flex; justify-content: space-between; align-items: center; padding: 6px 0; font-size: 0.85rem; border-bottom: 1px solid #f8f9fa; }
+        .member-row:last-child { border-bottom: none; }
+
+        .modal { display: none; position: fixed; z-index: 1000; left: 0; top: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.5); backdrop-filter: blur(3px); overflow-y: auto; }
+        .modal-content { 
+            background: white; 
+            margin: 2vh auto; 
+            padding: 30px; 
+            width: 450px; 
+            max-width: 90%; 
+            max-height: 95vh; 
+            overflow-y: auto; 
+            border-radius: 15px; 
+            box-shadow: 0 20px 40px rgba(0,0,0,0.15); 
+            position: relative;
+        }
+        
+        .search-wrapper { position: relative; margin-top: 10px; }
+        .search-input { width: 100%; padding: 12px; border: 1px solid #e0e0e0; border-radius: 8px; box-sizing: border-box; font-size: 0.85rem; }
+        .search-results { max-height: 200px; overflow-y: auto; border: 1px solid #edf2f7; margin-top: 5px; border-radius: 8px; background: #fff; }
+        .search-item { padding: 10px 15px; cursor: pointer; border-bottom: 1px solid #f7fafc; font-size: 0.9rem; }
+        .search-item:hover { background: #ebf8ff; color: var(--admin-blue); }
+
+        .tag-badge { background: #e1f0ff; color: var(--admin-blue); padding: 4px 12px; border-radius: 20px; font-size: 0.75rem; font-weight: 700; }
+        .head-tag { background: var(--nav-green); color: white; }
+        .already-assigned { color: #ccc; cursor: not-allowed; }
+        
+        .remove-member-btn { color: #b2bec3; font-size: 0.8rem; margin-left: 8px; }
+        .remove-member-btn:hover { color: #e74c3c; }
+    </style>
+    <link rel="stylesheet" href="responsive.css">
+</head>
+<body>
+    <header class="admin-header">
+        <div class="logo-section">
+            <img src="BHPS logo.png" class="portal-logo">
+            <h1>HOUSEHOLD MANAGEMENT</h1>
+        </div>
+        <a href="master_list.html" class="btn-logout" style="background: var(--admin-blue); text-decoration: none;">Back to Masterlist</a>
+    </header>
+
+    <main class="main-content-layout" style="display: block; padding: 0 40px 40px;">
+        <div class="unified-card">
+            <div class="flex-header">
+                <h2 style="color: #2d3436; font-size: 1.2rem;">Resident Organization</h2>
+                <button class="btn-m btn-primary" onclick="openModal('createHHModal')"><i class="fas fa-plus-circle"></i> Create Household</button>
+            </div>
+
+            <div class="hh-grid" id="ek-hh-grid"></div>
+        </div>
+    </main>
+
+    <div id="createHHModal" class="modal">
+        <div class="modal-content">
+            <h2 style="margin-bottom:5px; font-size: 1.3rem;">Create Household</h2>
+            <p style="font-size: 0.85rem; color: #636e72; margin-bottom: 15px;">Select an unassigned resident as the Household Head.</p>
+            <form method="POST">
+                <div class="search-wrapper">
+                    <input type="text" class="search-input" placeholder="Search unassigned residents..." onkeyup="filterList(this, 'hh-res-list')">
+                    <div id="hh-res-list" class="search-results"></div>
+                </div>
+                <div id="hh-sel" style="margin: 15px 0; min-height: 20px;"></div>
+                <input type="hidden" name="hh_head_id" id="hh_head_input" required>
+                
+                <button type="submit" name="create_household" class="btn-m btn-primary" style="width:100%; justify-content:center;">Confirm & Save</button>
+                <button type="button" onclick="closeModal('createHHModal')" style="width:100%; background:none; border:none; color:#636e72; margin-top:10px; cursor:pointer;">Cancel</button>
+            </form>
+        </div>
+    </div>
+
+    <div id="addFamModal" class="modal">
+        <div class="modal-content">
+            <h2 style="font-size: 1.3rem;">Create New Family Group</h2>
+            <form method="POST" id="famForm">
+                <input type="hidden" name="hh_id" id="target_hh">
+                <p style="font-size: 0.85rem; color: #636e72; margin-bottom: 15px;">Search and add initial members for this NEW family.</p>
+                
+                <div class="search-wrapper">
+                    <input type="text" class="search-input" placeholder="Search unassigned residents..." onkeyup="filterList(this, 'fam-res-list')">
+                    <div id="fam-res-list" class="search-results"></div>
+                </div>
+
+                <div id="tags-box" style="margin: 20px 0; border: 2px dashed #edf2f7; padding: 12px; border-radius: 10px; min-height: 50px;"></div>
+
+                <button type="submit" name="add_family" class="btn-m btn-success" style="width:100%; justify-content:center;">Save New Family</button>
+                <button type="button" onclick="closeModal('addFamModal')" style="width:100%; background:none; border:none; color:#636e72; margin-top:10px; cursor:pointer;">Cancel</button>
+            </form>
+        </div>
+    </div>
+
+    <div id="addMemModal" class="modal">
+        <div class="modal-content">
+            <h2 style="font-size: 1.3rem;">Add Family Members</h2>
+            <form method="POST" id="memForm">
+                <input type="hidden" name="hh_id" id="mem_target_hh">
+                <input type="hidden" name="family_id" id="mem_target_fam">
+                <p style="font-size: 0.85rem; color: #636e72; margin-bottom: 15px;">Add residents to this existing family unit.</p>
+                
+                <div class="search-wrapper">
+                    <input type="text" class="search-input" placeholder="Search unassigned residents..." onkeyup="filterList(this, 'mem-res-list')">
+                    <div id="mem-res-list" class="search-results"></div>
+                </div>
+
+                <div id="mem-tags-box" style="margin: 20px 0; border: 2px dashed #edf2f7; padding: 12px; border-radius: 10px; min-height: 50px;"></div>
+
+                <button type="submit" name="add_member_only" class="btn-m btn-primary" style="width:100%; justify-content:center;">Add Members</button>
+                <button type="button" onclick="closeModal('addMemModal')" style="width:100%; background:none; border:none; color:#636e72; margin-top:10px; cursor:pointer;">Cancel</button>
+            </form>
+        </div>
+    </div>
+
+    <script>
+    function openModal(id) { document.getElementById(id).style.display = 'block'; }
+    function closeModal(id) { document.getElementById(id).style.display = 'none'; }
+    
+    function filterList(input, listId) {
+        let val = input.value.toLowerCase();
+        let items = document.getElementById(listId).getElementsByClassName('search-item');
+        for (let item of items) {
+            item.style.display = item.textContent.toLowerCase().includes(val) ? '' : 'none';
+        }
+    }
+
+    function pickHH(id, name) {
+        document.getElementById('hh_head_input').value = id;
+        document.getElementById('hh-sel').innerHTML = `<span class="tag-badge head-tag">Selected Head: ${name}</span>`;
+    }
+
+    function openAddFamily(hhId) {
+        document.getElementById('target_hh').value = hhId;
+        document.getElementById('tags-box').innerHTML = '';
+        document.querySelectorAll('.f-hidden').forEach(el => el.remove());
+        openModal('addFamModal');
+    }
+
+    function openAddMember(hhId, famId) {
+        document.getElementById('mem_target_hh').value = hhId;
+        document.getElementById('mem_target_fam').value = famId;
+        document.getElementById('mem-tags-box').innerHTML = '';
+        document.querySelectorAll('.f-hidden').forEach(el => el.remove());
+        openModal('addMemModal');
+    }
+
+    function addMem(id, name, formId, tagBoxId) {
+        if(document.getElementById('f-id-'+id)) return;
+        
+        let tag = document.createElement('span');
+        tag.className = 'tag-badge';
+        tag.style.margin = '4px';
+        tag.innerHTML = `${name} <i class="fas fa-times" style="cursor:pointer; margin-left:8px; color:#e74c3c" onclick="this.parentElement.remove(); document.getElementById('f-id-${id}').remove();"></i>`;
+        document.getElementById(tagBoxId).appendChild(tag);
+        
+        let hid = document.createElement('input');
+        hid.type = 'hidden'; hid.name = 'member_ids[]'; hid.value = id; hid.id = 'f-id-'+id; hid.className = 'f-hidden';
+        document.getElementById(formId).appendChild(hid);
+    }
+
+    window.onclick = function(e) { if(e.target.className === 'modal') closeModal(e.target.id); }
+
+    // ---- Port of manage_households.php ----
+    const ACTIONS = ['create_household', 'add_family', 'add_member_only', 'remove_member', 'set_fam_head', 'delete_household', 'delete_family'];
+
+    // All POST forms on this page are handled by the admin_household_action() RPC
+    document.addEventListener('submit', async function (e) {
+        const btn = e.submitter;
+        if (!btn || !ACTIONS.includes(btn.name)) return;
+        if (e.defaultPrevented) return;   // an onsubmit="return confirm(...)" was cancelled
+        e.preventDefault();
+        const fd = new FormData(e.target);
+        const payload = { member_ids: [] };
+        fd.forEach(function (v, k) {
+            if (k === 'member_ids[]') payload.member_ids.push(v);
+            else payload[k] = v;
+        });
+        try {
+            await EK.rpc('admin_household_action', { p_action: btn.name, p: payload });
+        } catch (err) { await EKDialog.alert(err.message); }
+        window.location.href = 'manage_households.html';
+    });
+
+    const pad2 = function (n) { return String(n).padStart(2, '0'); };
+    const nm = function (r) { return r ? (r.first_name ?? '') + ' ' + (r.last_name ?? '') : ' '; };
+
+    EK.run(async function () {
+        await EK.requireAdmin();
+        const [resQ, hhQ, famQ] = await Promise.all([
+            EK.sb.from('residents').select('id, first_name, last_name, family_group_id, household_id, status').order('last_name', { ascending: true }),
+            EK.sb.from('households').select('*').order('id', { ascending: true }),
+            EK.sb.from('family_groups').select('*').order('id', { ascending: true })
+        ]);
+        [resQ, hhQ, famQ].forEach(function (q) { if (q.error) throw q.error; });
+
+        const byId = new Map(resQ.data.map(function (r) { return [r.id, r]; }));
+        const allResidents = resQ.data.filter(function (r) { return String(r.status).toLowerCase() === 'approved'; });
+
+        // Household cards
+        let hhDisplayId = 1;
+        document.getElementById('ek-hh-grid').innerHTML = hhQ.data.map(function (hh) {
+            let famDisplayId = 1;
+            const fams = famQ.data.filter(function (f) { return f.household_id === hh.id; }).map(function (f) {
+                const head = byId.get(f.family_head_id);
+                const members = resQ.data.filter(function (r) { return r.family_group_id === f.id; })
+                    .sort(function (a, b) { return a.id - b.id; });
+                const memberRows = members.map(function (mem) {
+                    const headPart = mem.id == f.family_head_id
+                        ? '<span class="tag-badge head-tag">HEAD</span>'
+                        : '<form method="POST" style="display:inline;">'
+                          + '<input type="hidden" name="family_id" value="' + f.id + '">'
+                          + '<input type="hidden" name="resident_id" value="' + mem.id + '">'
+                          + '<button name="set_fam_head" class="btn-m" style="padding: 2px 8px; font-size: 0.7rem; border: 1px solid #ddd; background: #fff;">Set Head</button>'
+                          + '</form>';
+                    return '<div class="member-row"><span>' + EK.esc(nm(mem))
+                        + ' <form method="POST" style="display:inline;" onsubmit="return EKDialog.confirmSubmit(event, \'Remove this member from the family?\');">'
+                        + '<input type="hidden" name="resident_id" value="' + mem.id + '">'
+                        + '<input type="hidden" name="family_id" value="' + f.id + '">'
+                        + '<button name="remove_member" type="submit" class="btn-icon remove-member-btn" title="Remove Member"><i class="fas fa-user-minus"></i></button>'
+                        + '</form></span><div>' + headPart + '</div></div>';
+                }).join('');
+                return '<div class="fam-box"><div class="fam-header">'
+                    + '<span class="fam-id">FAMILY #' + pad2(famDisplayId++) + '</span>'
+                    + '<div class="action-group">'
+                    + '<button class="btn-icon btn-manage" onclick="openAddMember(' + hh.id + ', ' + f.id + ')" title="Add Family Member"><i class="fas fa-user-plus"></i></button>'
+                    + '<form method="POST" onsubmit="return EKDialog.confirmSubmit(event, \'Remove this Family group?\');" style="display:inline;">'
+                    + '<input type="hidden" name="family_id" value="' + f.id + '">'
+                    + '<button name="delete_family" class="btn-icon btn-trash" style="font-size: 0.9rem;"><i class="fas fa-trash"></i></button>'
+                    + '</form></div></div>'
+                    + '<div style="font-size: 0.85rem; margin-bottom: 10px;"><strong>Family Head:</strong> '
+                    + (head && head.first_name ? EK.esc(nm(head)) : '<span style="color:#e74c3c">Not Assigned</span>') + '</div>'
+                    + '<div class="member-list">' + memberRows + '</div></div>';
+            }).join('');
+            return '<div class="hh-card"><div class="hh-header"><div>'
+                + '<h3>Household #' + pad2(hhDisplayId++) + '</h3>'
+                + '<span style="font-size: 0.85rem; font-weight: 600; color: var(--admin-blue);">' + EK.esc(nm(byId.get(hh.household_head_id))) + ' <small>(Head)</small></span>'
+                + '</div>'
+                + '<form method="POST" onsubmit="return EKDialog.confirmSubmit(event, \'Delete this Household?\');">'
+                + '<input type="hidden" name="hh_id" value="' + hh.id + '">'
+                + '<button name="delete_household" class="btn-icon btn-trash"><i class="fas fa-trash-alt"></i></button>'
+                + '</form></div>'
+                + '<div class="hh-body">'
+                + '<button class="btn-m btn-success" style="width: 100%; justify-content: center; margin-bottom: 10px;" onclick="openAddFamily(' + hh.id + ')"><i class="fas fa-users"></i> Add New Family</button>'
+                + fams + '</div></div>';
+        }).join('');
+
+        // Resident pickers in the three modals
+        const js = function (v) { return EK.esc(JSON.stringify(v)); };
+        document.getElementById('hh-res-list').innerHTML = allResidents.map(function (r) {
+            return r.household_id == null
+                ? '<div class="search-item" onclick="pickHH(' + r.id + ', ' + js(nm(r)) + ')">' + EK.esc(nm(r)) + '</div>'
+                : '<div class="search-item already-assigned" title="Already in a household">' + EK.esc(nm(r)) + ' (Assigned)</div>';
+        }).join('');
+        ['fam', 'mem'].forEach(function (kind) {
+            const formId = kind === 'fam' ? 'famForm' : 'memForm';
+            const boxId = kind === 'fam' ? 'tags-box' : 'mem-tags-box';
+            document.getElementById(kind + '-res-list').innerHTML = allResidents.map(function (r) {
+                return r.family_group_id == null
+                    ? '<div class="search-item" onclick="addMem(' + r.id + ', ' + js(nm(r)) + ', \'' + formId + '\', \'' + boxId + '\')">' + EK.esc(nm(r)) + '</div>'
+                    : '<div class="search-item already-assigned" title="Already in a family">' + EK.esc(nm(r)) + ' (Assigned)</div>';
+            }).join('');
+        });
+    });
+    </script>
+    <script src="js/admin-ai-widget.js"></script>
+    <script src="js/admin-backup.js"></script>
+</body>
+</html>

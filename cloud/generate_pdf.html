@@ -1,0 +1,196 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <title>Generating document...</title>
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+    <script src="/api/config"></script>
+    <script src="js/ek.js"></script>
+    <script src="js/ek-dialog.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+</head>
+<body>
+<script>
+/*
+ * Port of generate_pdf.php. The PHP version used FPDF; this page draws the
+ * same A4 document with jsPDF, reproducing FPDF's Cell / MultiCell / Ln
+ * positioning so the certificate layout matches.
+ */
+(async function () {
+    function die(msg) { document.body.textContent = msg; throw new Error('EK_DIE'); }
+
+    // ---- minimal FPDF emulation on top of jsPDF ----
+    function FPDF() {
+        const doc = new window.jspdf.jsPDF({ unit: 'mm', format: 'a4' });
+        const k = 72 / 25.4;
+        const W = 210, H = 297;
+        const p = { doc: doc, x: 10, y: 10, l: 10, t: 10, r: 10, c: 1, size: 12, style: '' };
+        doc.setLineWidth(0.567 / k);
+        p.SetFont = function (family, style, size) {
+            p.style = style; p.size = size;
+            doc.setFont('helvetica', style === 'B' ? 'bold' : 'normal');
+            doc.setFontSize(size);
+        };
+        p.width = function (s) { return doc.getStringUnitWidth(s) * p.size / k; };
+        p.Cell = function (w, h, txt, border, ln, align) {
+            txt = txt || '';
+            if (!w) w = W - p.r - p.x;
+            if (txt !== '') {
+                let dx;
+                if (align === 'R') dx = w - p.c - p.width(txt);
+                else if (align === 'C') dx = (w - p.width(txt)) / 2;
+                else dx = p.c;
+                doc.text(txt, p.x + dx, p.y + 0.5 * h + 0.3 * (p.size / k));
+            }
+            if (ln > 0) { p.y += h; if (ln === 1) p.x = p.l; } else { p.x += w; }
+        };
+        p.Ln = function (h) { p.x = p.l; p.y += h; };
+        p.SetMargins = function (l, t, r) { p.l = l; p.t = t; p.r = r; };
+        p.SetY = function (y) { p.x = p.l; p.y = y >= 0 ? y : H + y; };
+        p.Line = function (x1, y1, x2, y2) { doc.line(x1, y1, x2, y2); };
+        // MultiCell with FPDF's default justified alignment
+        p.MultiCell = function (w, h, txt) {
+            if (!w) w = W - p.r - p.x;
+            const wmax = w - 2 * p.c;
+            const x0 = p.x;
+            String(txt).replace(/\r/g, '').split('\n').forEach(function (para) {
+                const words = para.split(' ');
+                let line = [];
+                const flush = function (justify) {
+                    const text = line.join(' ');
+                    if (justify && line.length > 1) {
+                        const gap = (wmax - p.width(line.join(''))) / (line.length - 1);
+                        let cx = x0 + p.c;
+                        line.forEach(function (word) {
+                            doc.text(word, cx, p.y + 0.5 * h + 0.3 * (p.size / k));
+                            cx += p.width(word) + gap;
+                        });
+                    } else if (text !== '') {
+                        doc.text(text, x0 + p.c, p.y + 0.5 * h + 0.3 * (p.size / k));
+                    }
+                    p.y += h;
+                    line = [];
+                };
+                words.forEach(function (word) {
+                    const candidate = line.concat([word]).join(' ');
+                    if (line.length && p.width(candidate) > wmax) flush(true);
+                    line.push(word);
+                });
+                flush(false);
+            });
+            p.x = p.l;
+        };
+        return p;
+    }
+
+    function loadImage(src) {
+        return new Promise(function (resolve) {
+            const img = new Image();
+            img.onload = function () { resolve(img); };
+            img.onerror = function () { resolve(null); };
+            img.src = src;
+        });
+    }
+
+    try {
+        // Session check
+        const account = await EK.currentAccount();
+        if (!account || Number(account.is_admin) !== 1) die('Unauthorized access.');
+
+        const id = new URLSearchParams(location.search).get('id');
+        if (!id) die('Request ID missing.');
+
+        const { data: d } = await EK.sb.from('document_requests').select('*').eq('id', id).maybeSingle();
+        const residents = d ? await EK.residentIndex() : null;
+        if (!d || !residents.has(d.resident_id)) die('Request not found.');
+        const req = Object.assign({}, residents.get(d.resident_id), d);
+
+        // Format Name
+        const middleInitial = req.middle_name ? String(req.middle_name).slice(0, 1) + '. ' : '';
+        const fullName = (req.first_name + ' ' + middleInitial + req.last_name).toUpperCase();
+        const date = EK.phpDate('jS \\d\\a\\y \\o\\f F, Y', new Date());
+        const addr = req.full_address ?? '';
+
+        const pdf = FPDF();
+        const logo = await loadImage('BHPS logo.png');
+
+        // Header()
+        if (logo) pdf.doc.addImage(logo, 'PNG', 20, 10, 25, 25 * logo.naturalHeight / logo.naturalWidth);
+        pdf.SetFont('Arial', '', 11);
+        pdf.Cell(0, 5, 'Republic of the Philippines', 0, 1, 'C');
+        pdf.Cell(0, 5, 'Province of Occidental Mindoro', 0, 1, 'C');
+        pdf.Cell(0, 5, 'Municipality of Mamburao', 0, 1, 'C');
+        pdf.SetFont('Arial', 'B', 12);
+        pdf.Cell(0, 5, 'BARANGAY TRES', 0, 1, 'C');
+        pdf.Ln(2);
+        pdf.SetFont('Arial', 'B', 10);
+        pdf.Cell(0, 5, 'OFFICE OF THE BARANGAY CHAIRMAN', 0, 1, 'C');
+        pdf.Ln(5);
+        pdf.Line(20, 42, 190, 42);
+        pdf.Ln(10);
+
+        pdf.SetMargins(25, 50, 25);
+
+        let content;
+        switch (req.document_type) {
+            case 'Barangay Clearance':
+                pdf.SetFont('Arial', 'B', 20);
+                pdf.Cell(0, 20, 'BARANGAY CLEARANCE', 0, 1, 'C');
+                pdf.Ln(10);
+                pdf.SetFont('Arial', '', 12);
+                content = 'TO WHOM IT MAY CONCERN:\n\nThis is to certify that ' + fullName + ', of legal age, is a bona fide resident of this Barangay with postal address at ' + addr + '.\n\nThis is to certify further that the above-mentioned name has NO DEROGATORY RECORD filed in this office as of this date.\n\nThis clearance is being issued upon the request of the interested party for: ' + String(req.purpose).toUpperCase() + '.\n\nIssued this ' + date + '.';
+                pdf.MultiCell(0, 8, content);
+                break;
+            case 'Barangay Certificate':
+                pdf.SetFont('Arial', 'B', 20);
+                pdf.Cell(0, 20, 'BARANGAY CERTIFICATION', 0, 1, 'C');
+                pdf.Ln(10);
+                pdf.SetFont('Arial', '', 12);
+                content = 'TO WHOM IT MAY CONCERN:\n\nThis is to certify that ' + fullName + ' is a known resident of this Barangay and is known to be of good moral character.\n\nThis certification is issued upon the request of the above-named person for ' + req.purpose + ' and for whatever legal purpose it may serve.\n\nIssued this ' + date + '.';
+                pdf.MultiCell(0, 8, content);
+                break;
+            case 'Certificate of Indigency':
+                pdf.SetFont('Arial', 'B', 20);
+                pdf.Cell(0, 20, 'CERTIFICATE OF INDIGENCY', 0, 1, 'C');
+                pdf.Ln(10);
+                pdf.SetFont('Arial', '', 12);
+                content = 'TO WHOM IT MAY CONCERN:\n\nThis is to certify that ' + fullName + ' is a permanent resident of this Barangay and is one of those who belong to a low-income family.\n\nThis certification is issued for the purpose of ' + req.purpose + ' .\n\nIssued this ' + date + '.';
+                pdf.MultiCell(0, 8, content);
+                break;
+            case 'Certificate of Residency':
+                pdf.SetFont('Arial', 'B', 20);
+                pdf.Cell(0, 20, 'CERTIFICATE OF RESIDENCY', 0, 1, 'C');
+                pdf.Ln(10);
+                pdf.SetFont('Arial', '', 12);
+                content = 'TO WHOM IT MAY CONCERN:\n\nThis is to certify that ' + fullName + ' is a permanent resident of ' + addr + '.\n\nThis certification is issued upon the request of the interested party for the purpose of: ' + req.purpose + '.\n\nGiven this ' + date + '.';
+                pdf.MultiCell(0, 8, content);
+                break;
+            default:
+                pdf.SetFont('Arial', 'B', 18);
+                pdf.Cell(0, 20, String(req.document_type).toUpperCase(), 0, 1, 'C');
+                pdf.Ln(10);
+                pdf.SetFont('Arial', '', 12);
+                pdf.Cell(0, 10, 'Requested by: ' + fullName, 0, 1);
+                pdf.Cell(0, 10, 'Purpose: ' + req.purpose, 0, 1);
+                break;
+        }
+
+        // Footer()
+        pdf.SetY(-40);
+        pdf.SetFont('Arial', 'B', 12);
+        pdf.Cell(0, 10, 'HON. GLENDA V. TACDOL', 0, 1, 'R');
+        pdf.SetFont('Arial', '', 10);
+        pdf.Cell(0, 5, 'Punong Barangay', 0, 1, 'R');
+
+        // $pdf->Output('I', ...): show inline in the browser tab
+        const fileName = req.document_type + '_' + req.last_name + '.pdf';
+        pdf.doc.setProperties({ title: fileName });
+        document.title = fileName;
+        window.location.replace(URL.createObjectURL(pdf.doc.output('blob')));
+    } catch (e) {
+        if (e.message !== 'EK_DIE') document.body.textContent = 'Error: ' + e.message;
+    }
+})();
+</script>
+</body>
+</html>

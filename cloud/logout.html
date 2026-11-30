@@ -1,0 +1,21 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <title>Logging out...</title>
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+    <script src="/api/config"></script>
+    <script src="js/ek.js"></script>
+    <script src="js/ek-dialog.js"></script>
+</head>
+<body>
+<script>
+    // Port of logout.php: session_destroy() + remove the "remember me" cookie
+    (async function () {
+        try { await EK.sb.auth.signOut(); } catch (e) { /* already signed out */ }
+        localStorage.removeItem('ek_remember');
+        window.location.replace('login.html');
+    })();
+</script>
+</body>
+</html>

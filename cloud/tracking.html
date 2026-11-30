@@ -1,0 +1,238 @@
+<!DOCTYPE html>
+<html lang="en" class="ek-loading">
+<head>
+    <style>html.ek-loading body{visibility:hidden}</style>
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+    <script src="/api/config"></script>
+    <script src="js/ek.js"></script>
+    <script src="js/ek-dialog.js"></script>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Tracking & Monitoring | Admin Portal</title>
+    <link rel="stylesheet" href="admin_portal-style.css">
+    <link rel="stylesheet" href="admin_request-style.css">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css">
+    <style>
+        .tracking-container { padding: 0 40px 40px; max-width: 1400px; margin: 0 auto; }
+        .tab-buttons { display: flex; gap: 10px; margin-bottom: 20px; }
+        .tab-btn { padding: 10px 20px; border-radius: 8px; border: none; background: #e0e0e0; color: #333; font-weight: bold; cursor: pointer; text-decoration: none; display: flex; align-items: center; gap: 8px; }
+        .tab-btn.active { background: var(--admin-blue); color: white; }
+        .status-pill { padding: 4px 10px; border-radius: 20px; font-size: 0.7rem; font-weight: bold; text-transform: uppercase; }
+        .status-pending { background: #fff3cd; color: #856404; }
+        .status-approved { background: #d4edda; color: #155724; }
+        .status-declined, .status-rejected { background: #f8d7da; color: #721c24; }
+        .act-update { background: #e0eafc; color: #1545a2; }
+        .act-archived { background: #ffe8cc; color: #9a5800; }
+        .act-deleted { background: #f8d7da; color: #721c24; }
+        .act-requested { background: #e8e8ff; color: #4338ca; }
+        .act-approved { background: #d4edda; color: #155724; }
+        .act-other { background: #eef1f5; color: #475569; }
+        .changes-list { margin: 0; padding-left: 16px; font-size: 0.82rem; line-height: 1.5; }
+        .changes-list li { margin: 1px 0; }
+        .ts { white-space: nowrap; font-size: 0.82rem; }
+        .ts small { display: block; color: #888; }
+        .section-label { margin: 24px 0 10px; font-size: 0.95rem; color: var(--admin-blue); }
+    </style>
+    <link rel="stylesheet" href="responsive.css">
+</head>
+<body>
+    <header class="admin-header">
+        <div class="logo-section">
+            <img src="BHPS logo.png" class="portal-logo" alt="Logo">
+            <h1>TRACKING & MONITORING SECTION</h1>
+        </div>
+        <a href="logout.html" class="btn-logout">Log out</a>
+    </header>
+
+    <nav class="admin-nav">
+        <a href="admin_portal.html" class="nav-btn ">Dashboard</a>
+        <a href="master_list.html" class="nav-btn ">Master List</a>
+        <a href="announcements.html" class="nav-btn ">Announcement</a>
+        <a href="admin_requests.html" class="nav-btn ">Requests</a>
+        <a href="resident_validation.html" class="nav-btn ">
+            Resident Validation <span data-ek="pending-badge"></span>
+        </a>
+        <a href="tracking.html" class="nav-btn active">Tracking</a>
+    </nav>
+
+    <main class="tracking-container">
+        <div class="unified-card">
+            <div class="list-header-row">
+                <h2>SYSTEM TRACKING & AUDIT LOGS</h2>
+                <div class="controls-group">
+                    <div class="search-container">
+                        <form action="" method="GET" class="admin-search-form">
+                            <input type="hidden" name="tab" value="residents">
+                            <i class="fas fa-search"></i>
+                            <input type="text" name="search" placeholder="Search records...">
+                        </form>
+                    </div>
+                </div>
+            </div>
+
+            <div class="tab-buttons">
+                <a href="tracking.html?tab=residents" class="tab-btn" data-tab="residents"><i class="fas fa-user-shield"></i> Resident Tracking & Audit Logs</a>
+                <a href="tracking.html?tab=documents" class="tab-btn" data-tab="documents"><i class="fas fa-file-alt"></i> Document Status Tracking</a>
+            </div>
+
+            <template id="ek-tab-residents">
+                <div class="table-wrapper">
+                    <table class="admin-request-table">
+                        <thead>
+                            <tr>
+                                <th>No.</th>
+                                <th>Resident Name</th>
+                                <th>Action Type</th>
+                                <th>Changes & Details</th>
+                                <th>Timestamp</th>
+                            </tr>
+                        </thead>
+                        <tbody id="ek-log-rows"></tbody>
+                    </table>
+                </div>
+            </template>
+            <template id="ek-tab-documents">
+                <h3 class="section-label" style="margin-top:0;"><i class="fas fa-clock-rotate-left"></i> Document Activity Log</h3>
+                <div class="table-wrapper">
+                    <table class="admin-request-table">
+                        <thead>
+                            <tr>
+                                <th>No.</th>
+                                <th>Resident Name</th>
+                                <th>Document Type</th>
+                                <th>Action</th>
+                                <th>Details</th>
+                                <th>Date &amp; Time</th>
+                            </tr>
+                        </thead>
+                        <tbody id="ek-doclog-rows"></tbody>
+                    </table>
+                </div>
+                <h3 class="section-label"><i class="fas fa-file-alt"></i> Current Document Status</h3>
+                <div class="table-wrapper">
+                    <table class="admin-request-table">
+                        <thead>
+                            <tr>
+                                <th>No.</th>
+                                <th>Resident Name</th>
+                                <th>Document Type</th>
+                                <th>Purpose</th>
+                                <th>Status</th>
+                                <th>Timestamp (Date Requested)</th>
+                            </tr>
+                        </thead>
+                        <tbody id="ek-doc-rows"></tbody>
+                    </table>
+                </div>
+            </template>
+        </div>
+    </main>
+    <script>
+        // Port of tracking.php
+        EK.run(async function () {
+            await EK.requireAdmin();
+            await EK.adminNavBadge();
+
+            const params = new URLSearchParams(location.search);
+            const tab = params.get('tab') || 'residents';
+            const search = params.get('search') || '';
+            document.querySelector('input[name="tab"]').value = tab;
+            document.querySelector('input[name="search"]').value = search;
+            document.querySelectorAll('.tab-btn[data-tab]').forEach(function (a) { if (a.dataset.tab == tab) a.classList.add('active'); });
+            EK.showTemplate('ek-tab-residents', tab == 'residents');
+            EK.showTemplate('ek-tab-documents', tab != 'residents');
+            const like = function (v, term) { return String(v ?? '').toLowerCase().includes(String(term).toLowerCase()); };
+            const actClass = function (t) {
+                t = String(t || '').toLowerCase();
+                if (t.includes('deleted')) return 'act-deleted';
+                if (t.includes('archived') || t.includes('removal')) return 'act-archived';
+                if (t.includes('declined') || t.includes('rejected')) return 'status-declined';
+                if (t.includes('requested')) return 'act-requested';
+                if (t.includes('approved') || t.includes('validation')) return 'act-approved';
+                if (t.includes('update')) return 'act-update';
+                return 'act-other';
+            };
+            const when = function (ts) { return '<span class="ts">' + EK.phpDate('M d, Y', ts) + '<small>' + EK.phpDate('h:i:s A', ts) + '</small></span>'; };
+            // "Field: 'a' -> 'b'; Field2: ..." becomes a list, one change per line
+            const changes = function (text) {
+                const s = String(text ?? '');
+                if (!s.includes(' -> ')) return EK.esc(s);
+                return '<ul class="changes-list">' + s.split(/;\s(?=[^;]*?:\s')/).map(function (c) { return '<li>' + EK.esc(c) + '</li>'; }).join('') + '</ul>';
+            };
+
+            const residents = await EK.residentIndex();
+
+            if (tab == 'residents') {
+                const { data, error } = await EK.sb.from('audit_logs').select('*').order('created_at', { ascending: false });
+                if (error) throw error;
+                const logs = data.map(function (a) {
+                    const r = residents.get(a.resident_id) || {};
+                    // the stored name is kept even after the resident is permanently deleted
+                    const name = r.first_name != null ? (r.first_name + ' ' + (r.last_name ?? '')) : (a.resident_name || 'System');
+                    return Object.assign({}, a, { display_name: name });
+                }).filter(function (a) {
+                    return like(a.display_name, search) || like(a.action_type, search) || like(a.changes_detail, search);
+                });
+                const tbody = document.getElementById('ek-log-rows');
+                if (!logs.length) { tbody.innerHTML = '<tr><td colspan="5" class="empty-msg">No resident audit logs found.</td></tr>'; return; }
+                tbody.innerHTML = logs.map(function (log, idx) {
+                    return '<tr>'
+                        + '<td>' + (idx + 1) + '</td>'
+                        + '<td><strong>' + EK.esc(log.display_name) + '</strong></td>'
+                        + '<td><span class="status-pill ' + actClass(log.action_type) + '">' + EK.esc(log.action_type) + '</span></td>'
+                        + '<td>' + changes(log.changes_detail) + '</td>'
+                        + '<td>' + when(log.created_at) + '</td>'
+                        + '</tr>';
+                }).join('');
+            } else {
+                const cols = 'id, resident_id, document_type, purpose, status, date_requested';
+                const [a, b, lg] = await Promise.all([
+                    EK.sb.from('document_requests').select(cols),
+                    EK.sb.from('admin_archived_request').select(cols),
+                    EK.sb.from('document_logs').select('*').order('created_at', { ascending: false }).order('id', { ascending: false })
+                ]);
+                if (a.error) throw a.error;
+                if (b.error) throw b.error;
+                if (lg.error) throw lg.error;
+
+                // Document Activity Log: requested / approved / declined / archived / permanently deleted
+                const docLogs = lg.data.filter(function (l) {
+                    return like(l.resident_name, search) || like(l.document_type, search) || like(l.action_type, search) || like(l.details, search);
+                });
+                const logBody = document.getElementById('ek-doclog-rows');
+                logBody.innerHTML = docLogs.length ? docLogs.map(function (l, idx) {
+                    return '<tr>'
+                        + '<td>' + (idx + 1) + '</td>'
+                        + '<td><strong>' + EK.esc(l.resident_name || 'Unknown') + '</strong></td>'
+                        + '<td>' + EK.esc(l.document_type ?? '') + '</td>'
+                        + '<td><span class="status-pill ' + actClass(l.action_type) + '">' + EK.esc(l.action_type) + '</span></td>'
+                        + '<td><small>' + EK.esc(l.details ?? '') + '</small></td>'
+                        + '<td>' + when(l.created_at) + '</td>'
+                        + '</tr>';
+                }).join('') : '<tr><td colspan="6" class="empty-msg">No document activity recorded yet.</td></tr>';
+                const seen = new Set();
+                const documents = a.data.concat(b.data)
+                    .filter(function (d) { return residents.has(d.resident_id); })
+                    .map(function (d) { const r = residents.get(d.resident_id); return Object.assign({}, d, { first_name: r.first_name, last_name: r.last_name }); })
+                    .filter(function (d) { return like(d.first_name, search) || like(d.last_name, search) || like(d.document_type, search) || like(d.status, search); })
+                    .filter(function (d) { const k = JSON.stringify(d); if (seen.has(k)) return false; seen.add(k); return true; })   // UNION
+                    .sort(function (x, y) { return new Date(y.date_requested) - new Date(x.date_requested); });
+                const tbody = document.getElementById('ek-doc-rows');
+                if (!documents.length) { tbody.innerHTML = '<tr><td colspan="6" class="empty-msg">No document tracking records found.</td></tr>'; return; }
+                tbody.innerHTML = documents.map(function (doc, idx) {
+                    return '<tr>'
+                        + '<td>' + (idx + 1) + '</td>'
+                        + '<td><strong>' + EK.esc(doc.first_name + ' ' + doc.last_name) + '</strong></td>'
+                        + '<td>' + EK.esc(doc.document_type) + '</td>'
+                        + '<td><small>' + EK.esc(doc.purpose ?? 'N/A') + '</small></td>'
+                        + '<td><span class="status-pill status-' + EK.esc(String(doc.status ?? '').toLowerCase()) + '">' + EK.esc(doc.status ?? '') + '</span></td>'
+                        + '<td>' + when(doc.date_requested) + '</td>'
+                        + '</tr>';
+                }).join('');
+            }
+        });
+    </script>
+    <script src="js/admin-ai-widget.js"></script>
+    <script src="js/admin-backup.js"></script>
+</body>
+</html>

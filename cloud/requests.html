@@ -1,0 +1,152 @@
+<!DOCTYPE html>
+<html lang="en" class="ek-loading">
+<head>
+    <style>html.ek-loading body{visibility:hidden}</style>
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+    <script src="/api/config"></script>
+    <script src="js/ek.js"></script>
+    <script src="js/ek-dialog.js"></script>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Document Requests | E-Kabarangay</title>
+    <link rel="stylesheet" href="dashboard-style.css">
+    <link rel="stylesheet" href="requests-style.css">
+    <link rel="stylesheet" href="resident-ui.css">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css">
+    <link rel="stylesheet" href="responsive.css">
+</head>
+<body class="ekr ekr-requests">
+    <header class="dashboard-header">
+        <div class="user-welcome">
+            <div class="profile-img-container">
+                <a href="profile.html" class="avatar-link" title="View Profile" aria-label="View Profile"><img data-ek="avatar" alt="Profile"></a>
+            </div>
+            <div class="welcome-text">
+                <p>Document Services</p>
+                <h1 data-ek="fullname"></h1>
+            </div>
+        </div>
+        <div class="header-actions">
+            <a href="dashboard.html" class="btn-request" style="background:#fff; color:#000; text-decoration:none;"><i class="fas fa-arrow-left"></i> Back to Dashboard</a>
+        </div>
+    </header>
+
+    <div class="requests-container">
+        <section class="request-section">
+            <div class="section-header">
+                <h2><i class="fas fa-file-alt"></i> My Requests</h2>
+                <div class="button-group">
+                    <button class="btn-main" onclick="openModal()"><i class="fas fa-plus"></i> Request Document</button>
+                    <a href="archived_requests.html" class="btn-main btn-secondary" style="text-decoration:none; background-color: #6c757d;"><i class="fas fa-box-archive"></i> Archived Request</a>
+                </div>
+            </div>
+            <div class="request-summary" id="ek-summary"></div>
+            <div class="table-card">
+                <table>
+                    <thead>
+                        <tr>
+                            <th>No.</th>
+                            <th>Document</th>
+                            <th>Purpose</th>
+                            <th>Status</th>
+                            <th>Date Requested</th>
+                            <th>Action</th>
+                        </tr>
+                    </thead>
+                    <tbody id="ek-rows"></tbody>
+                </table>
+            </div>
+        </section>
+    </div>
+
+    <div id="requestModal" class="modal-overlay">
+        <div class="modal-card">
+            <div class="modal-header">
+                <h3>New Document Request</h3>
+                <span class="close-modal" onclick="closeModal()">&times;</span>
+            </div>
+            <form method="POST" id="ek-request-form">
+                <div class="form-group">
+                    <label>Select Document</label>
+                    <select name="document_type" required>
+                        <option value="" disabled selected>-- Choose Document --</option>
+                        <option value="Barangay Clearance">Barangay Clearance</option>
+                        <option value="Barangay Certificate">Barangay Certificate</option>
+                        <option value="Certificate of Indigency">Certificate of Indigency</option>
+                        <option value="Certificate of Residency">Certificate of Residency</option>
+                    </select>
+                </div>
+                <div class="form-group">
+                    <label>Purpose</label>
+                    <textarea name="purpose" required></textarea>
+                </div>
+                <button type="submit" name="submit_request" class="btn-submit">Submit Request</button>
+            </form>
+        </div>
+    </div>
+
+    <script>
+        function openModal() { document.getElementById('requestModal').style.display = 'flex'; }
+        function closeModal() { document.getElementById('requestModal').style.display = 'none'; }
+    </script>
+    <script>
+        // Port of requests.php (data + POST handlers)
+        EK.run(async function () {
+            const account = await EK.requireLogin();
+            const resident = await EK.residentHeader(account, 'id, first_name, last_name, id_picture', 'Error: Resident profile not found.');
+            const residentId = resident.id;
+
+            // Submit new request
+            document.getElementById('ek-request-form').addEventListener('submit', async function (e) {
+                e.preventDefault();
+                const { error } = await EK.sb.from('document_requests').insert({
+                    resident_id: residentId,
+                    document_type: this.document_type.value,
+                    purpose: this.purpose.value
+                });
+                if (error) return alert(error.message);
+                window.location.href = 'requests.html?success=1';
+            });
+
+            const { data: myRequests, error } = await EK.sb.from('document_requests').select('*')
+                .eq('resident_id', residentId).order('date_requested', { ascending: false });
+            if (error) throw error;
+
+            const tbody = document.getElementById('ek-rows');
+            if (!myRequests.length) {
+                tbody.innerHTML = '<tr><td colspan="6" class="empty-state" style="text-align:center;"><i class="fas fa-folder-open"></i>No active requests found.</td></tr>';
+                return;
+            }
+
+            // Status overview chips (display only, counted from the rows above)
+            const counts = {};
+            myRequests.forEach(function (r) { const s = String(r.status ?? ''); counts[s] = (counts[s] || 0) + 1; });
+            document.getElementById('ek-summary').innerHTML =
+                '<span class="summary-chip">Total <b>' + myRequests.length + '</b></span>'
+                + Object.keys(counts).map(function (s) {
+                    return '<span class="summary-chip"><span class="status-badge status-' + EK.esc(s.toLowerCase()) + '">' + EK.esc(s) + '</span><b>' + counts[s] + '</b></span>';
+                }).join('');
+
+            tbody.innerHTML = myRequests.map(function (req, idx) {
+                return '<tr>'
+                    + '<td class="td-no" data-label="No.">' + (idx + 1) + '</td>'
+                    + '<td data-label="Document"><strong>' + EK.esc(req.document_type) + '</strong></td>'
+                    + '<td class="td-purpose" data-label="Purpose">' + EK.esc(req.purpose) + '</td>'
+                    + '<td data-label="Status"><span class="status-badge status-' + EK.esc(String(req.status).toLowerCase()) + '">' + EK.esc(req.status) + '</span></td>'
+                    + '<td data-label="Date Requested">' + EK.phpDate('M d, Y', req.date_requested) + '</td>'
+                    + '<td data-label="Action"><form method="POST" style="display:inline;" data-archive-id="' + req.id + '">'
+                    + '<button type="submit" class="btn-archive" onclick="return EKDialog.confirmClick(event, \'Move this to archives?\', { title: \'Archive request\', okText: \'Archive\' })"><i class="fas fa-box-archive"></i> Archive</button>'
+                    + '</form></td>'
+                    + '</tr>';
+            }).join('');
+            tbody.querySelectorAll('form[data-archive-id]').forEach(function (form) {
+                form.addEventListener('submit', async function (e) {
+                    e.preventDefault();
+                    await EK.rpc('resident_archive_request', { p_id: Number(form.dataset.archiveId) });
+                    window.location.href = 'requests.html?archived=1';
+                });
+            });
+        });
+    </script>
+</body>
+</html>

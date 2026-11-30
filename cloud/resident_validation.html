@@ -1,0 +1,93 @@
+<!DOCTYPE html>
+<html lang="en" class="ek-loading">
+<head>
+    <style>html.ek-loading body{visibility:hidden}</style>
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+    <script src="/api/config"></script>
+    <script src="js/ek.js"></script>
+    <script src="js/ek-dialog.js"></script>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Resident Validation | Admin</title>
+    <link rel="stylesheet" href="admin_portal-style.css">
+    <link rel="stylesheet" href="resident_validation-style.css">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css">
+    <link rel="stylesheet" href="responsive.css">
+</head>
+<body>
+    <header class="admin-header">
+        <div class="logo-section">
+            <img src="BHPS logo.png" class="portal-logo" alt="Logo">
+            <h1>RESIDENT VALIDATION</h1>
+        </div>
+        <a href="logout.html" class="btn-logout">Log out</a>
+    </header>
+
+    <nav class="admin-nav">
+        <a href="admin_portal.html" class="nav-btn ">Dashboard</a>
+        <a href="master_list.html" class="nav-btn ">Master List</a>
+        <a href="announcements.html" class="nav-btn ">Announcement</a>
+        <a href="admin_requests.html" class="nav-btn ">Request</a>
+        <a href="resident_validation.html" class="nav-btn active">
+            Resident Validation <span data-ek="pending-badge"></span>
+        </a>
+        <a href="tracking.html" class="nav-btn ">Tracking</a>
+    </nav>
+
+    <main class="validation-container">
+        <div class="section-header">
+            <div class="section-header-text">
+                <h2><i class="fas fa-user-check"></i> Pending Registration</h2>
+                <p>Review each applicant's ID picture and details before approving.</p>
+            </div>
+            <span class="pending-count" id="ek-pending-count"></span>
+        </div>
+
+        <div class="validation-grid" id="ek-grid"></div>
+    </main>
+    <script>
+        // Port of resident_validation.php
+        EK.run(async function () {
+            await EK.requireAdmin();
+            await EK.adminNavBadge();
+            const { data: pending, error } = await EK.sb.from('residents').select('*').eq('status', 'Pending').order('id', { ascending: false });
+            if (error) throw error;
+
+            const grid = document.getElementById('ek-grid');
+            document.getElementById('ek-pending-count').textContent = pending.length + ' pending';
+            if (!pending.length) {
+                grid.innerHTML = '<div class="validation-empty"><i class="fas fa-circle-check"></i>'
+                    + '<h3>All caught up!</h3><p>There are no pending registrations to review.</p></div>';
+            }
+            grid.innerHTML += pending.map(function (r) {
+                return '<div class="validation-card">'
+                    + '<div class="card-top"><span class="status-chip"><i class="fas fa-hourglass-half"></i> Pending</span>'
+                    + '<div class="id-container-2x2"><img src="' + EK.esc(EK.idPicUrl(r.id_picture)) + '" alt="ID"></div></div>'
+                    + '<div class="resident-summary">'
+                    + '<h2 class="full-name">' + EK.esc((r.first_name ?? '') + ' ' + (r.middle_name ?? '') + ' ' + (r.last_name ?? '')) + '</h2>'
+                    + '<p><span class="lbl"><i class="fas fa-cake-candles"></i> DOB</span><span class="val">' + EK.phpDate('d/m/Y', r.dob) + '</span></p>'
+                    + '<p><span class="lbl"><i class="fas fa-venus-mars"></i> Sex</span><span class="val">' + EK.esc(r.sex) + '</span></p>'
+                    + '<p><span class="lbl"><i class="fas fa-phone"></i> Contact</span><span class="val">' + EK.esc(r.contact_no) + '</span></p>'
+                    + '</div>'
+                    + '<div class="card-actions">'
+                    + '<form method="POST" class="validation-actions" data-resident-id="' + r.id + '">'
+                    + '<button type="submit" name="action" value="approve" class="btn-approve"><i class="fas fa-check"></i> Approve</button>'
+                    + '<button type="submit" name="action" value="reject" class="btn-reject"><i class="fas fa-xmark"></i> Reject</button>'
+                    + '<a href="view_resident.html?id=' + r.id + '&from=resident_validation.html" class="btn-view" title="View full details"><i class="fas fa-eye"></i></a>'
+                    + '</form></div></div>';
+            }).join('');
+
+            grid.querySelectorAll('form[data-resident-id]').forEach(function (form) {
+                form.addEventListener('submit', async function (e) {
+                    e.preventDefault();
+                    const action = e.submitter ? e.submitter.value : 'approve';
+                    await EK.rpc('admin_validate_resident', { p_id: Number(form.dataset.residentId), p_action: action });
+                    window.location.href = 'resident_validation.html';
+                });
+            });
+        });
+    </script>
+    <script src="js/admin-ai-widget.js"></script>
+    <script src="js/admin-backup.js"></script>
+</body>
+</html>

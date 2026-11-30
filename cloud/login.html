@@ -1,0 +1,61 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <style>html.ek-loading body{visibility:hidden}</style>
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+    <script src="/api/config"></script>
+    <script src="js/ek.js"></script>
+    <script src="js/ek-dialog.js"></script>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Login | e-Kabarangay</title>
+    <link rel="stylesheet" href="login-style.css">
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;800&display=swap" rel="stylesheet">
+    
+    <script>
+        // Login error shown by the React widget (was set by PHP after a failed POST)
+        window.phpError = '';
+
+        // Called by the React login form (frontend/src/App.jsx).
+        // Replaces the POST handler that used to be at the top of login.php.
+        window.ekLogin = async function (username, password, remember) {
+            localStorage.setItem('ek_remember', remember ? '1' : '0');
+            let data;
+            try {
+                const res = await fetch('/api/login', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ username: username, password: password })
+                });
+                data = await res.json();
+            } catch (e) {
+                return 'Invalid username or password.';
+            }
+            if (!data.ok) return data.error || 'Invalid username or password.';
+            const { error } = await EK.sb.auth.setSession(data.session);
+            if (error) return 'Invalid username or password.';
+            window.location.href = data.redirect;
+            return '';
+        };
+    </script>
+    <link rel="stylesheet" href="responsive.css">
+</head>
+<body>
+<div class="split-container">
+    <div class="branding-side">
+        <div class="branding-content">
+            <img src="BHPS logo.png" alt="BHPS Logo" class="logo" onerror="this.src='https://placehold.co/200x80?text=BHPS+Logo'">
+            <h1 class="main-title">E-Kabarangay 3</h1>
+            <h2 class="sub-title">Intelligent Resident Profiling, Health Monitoring & Community Service Portal.</h2>
+            <p class="description">Empowering communities through smart local governance—integrating systematic resident profiling, public health monitoring, and an AI-powered assistant to guide every citizen on local ordinances, barangay processes, and resident rights.</p>
+        </div>
+    </div>
+
+    <div class="login-side" id="react-login-root">
+        <div style="text-align: center; color: #666; font-family: 'Inter', sans-serif;">Loading Secure Login Form...</div>
+    </div>
+</div>
+
+<script type="module" src="dist/react-login.js"></script>
+</body>
+</html>

@@ -1,0 +1,137 @@
+<!DOCTYPE html>
+<html lang="en" class="ek-loading">
+<head>
+    <style>html.ek-loading body{visibility:hidden}</style>
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+    <script src="/api/config"></script>
+    <script src="js/ek.js"></script>
+    <script src="js/ek-dialog.js"></script>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Create Account | BHPS</title>
+    <link rel="stylesheet" href="create_account-style.css">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css">
+    <link rel="stylesheet" href="responsive.css">
+</head>
+<body>
+<div class="main-container">
+    <div class="top-header">
+        <img src="BHPS logo.png" alt="Logo" class="main-logo">
+        <h1>CREATE ACCOUNT</h1>
+    </div>
+
+    <div class="form-card">
+        <div class="alert" id="ek-error" style="display:none"></div>
+
+        <form method="POST" id="registrationForm">
+            <div class="input-group">
+                <label>Email:</label>
+                <input type="email" name="email" placeholder="ex. JuanDelaCruz01@gmail.com" required>
+            </div>
+
+            <div class="input-group">
+                <label>Username:</label>
+                <input type="text" name="username" placeholder="ex. JuanDelaCruz01" required>
+            </div>
+
+            <div class="input-group password-wrapper">
+                <label>Password:</label>
+                <div class="input-with-icon">
+                    <input type="password" name="password" id="password" required>
+                    <i class="fas fa-eye-slash toggle-password" data-target="password"></i>
+                </div>
+            </div>
+
+            <div class="input-group password-wrapper">
+                <label>Confirm Password:</label>
+                <div class="input-with-icon">
+                    <input type="password" name="confirm_password" id="confirm_password" required>
+                    <i class="fas fa-eye-slash toggle-password" data-target="confirm_password"></i>
+                </div>
+                <small id="confirm-error" class="match-error hidden">Password should match.</small>
+            </div>
+
+            <div class="password-requirements">
+                <div class="req-item" id="req-strength"><i class="far fa-times-circle"></i> Password Strength: <span id="strength-label">Weak</span></div>
+                <div class="req-item" id="req-length"><i class="far fa-times-circle"></i> At least 8 characters</div>
+                <div class="req-item" id="req-digit"><i class="far fa-times-circle"></i> Contains a digit</div>
+                <div class="req-item" id="req-lower"><i class="far fa-times-circle"></i> Contains a lowercase letter</div>
+                <div class="req-item" id="req-upper"><i class="far fa-times-circle"></i> Contains at least 1 uppercase letter</div>
+                <div class="req-item" id="req-special"><i class="far fa-times-circle"></i> Contains at least 1 special character</div>
+            </div>
+
+            <div class="terms-group">
+                <input type="checkbox" name="terms" id="terms" required>
+                <label for="terms">I agree to the <a href="terms.html" target="_blank">Terms of Use</a> and <a href="privacy.html" target="_blank">Privacy Policy</a>.</label>
+            </div>
+
+            <div class="action-buttons">
+                <button type="submit" class="btn-register">Register</button>
+            </div>
+        </form>
+        
+        <div class="back-section">
+            <a href="register_details.html" class="btn-back"><i class="fas fa-arrow-left"></i> Back</a>
+        </div>
+    </div>
+</div>
+<script src="create_account-script.js"></script>
+<script>
+    // Port of the POST handler at the top of create_account.php
+    (function () {
+        const tempData = sessionStorage.getItem('ek_temp_reg_data');
+        const tempPicture = sessionStorage.getItem('ek_temp_id_picture');
+        // Prevent direct access to step two if profile variables are empty
+        if (!tempData || !tempPicture) { window.location.replace('register_details.html'); return; }
+
+        const form = document.getElementById('registrationForm');
+        const alertBox = document.getElementById('ek-error');
+
+        function showError(msg) {
+            alertBox.textContent = msg;
+            alertBox.style.display = '';
+            // A failed POST re-rendered the page: password fields and checkbox were cleared
+            form.password.value = '';
+            form.confirm_password.value = '';
+            form.terms.checked = false;
+            form.password.dispatchEvent(new Event('input'));
+            document.getElementById('confirm-error').classList.add('hidden');
+            window.scrollTo(0, 0);
+        }
+
+        form.addEventListener('submit', async function (e) {
+            e.preventDefault();
+            let data;
+            try {
+                const res = await fetch('/api/register', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                        details: JSON.parse(tempData),
+                        temp_path: tempPicture,
+                        email: form.email.value,
+                        username: form.username.value,
+                        password: form.password.value,
+                        confirm_password: form.confirm_password.value,
+                        terms: form.terms.checked
+                    })
+                });
+                data = await res.json();
+            } catch (err) {
+                return showError('Registration failed: ' + err.message);
+            }
+            if (data.ok) {
+                sessionStorage.removeItem('ek_temp_reg_data');
+                sessionStorage.removeItem('ek_temp_id_picture');
+                window.location.href = data.redirect;
+            } else if (data.redirect) {
+                window.location.replace(data.redirect);
+            } else {
+                showError(data.error);
+            }
+        });
+        EK.reveal();
+    })();
+</script>
+</body>
+</html>

@@ -1,0 +1,732 @@
+<!DOCTYPE html>
+<html lang="en" class="ek-loading">
+<head>
+    <style>html.ek-loading body{visibility:hidden}</style>
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+    <script src="/api/config"></script>
+    <script src="js/ek.js"></script>
+    <script src="js/ek-dialog.js"></script>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>E-Kabarangay AI Gabay | Legal & Ordinance Assistant</title>
+    <link rel="stylesheet" href="dashboard-style.css">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css">
+    <style>
+        :root {
+            --ai-navy: #0a2a5c;
+            --ai-blue: #0b4fa8;
+            --ai-blue-soft: #e8f0fc;
+            --ai-gold: #ffcc00;
+            --ai-ink: #0f172a;
+            --ai-text: #334155;
+            --ai-muted: #64748b;
+            --ai-line: #e2e8f0;
+            --ai-canvas: #f6f8fc;
+            --ai-col: 920px; /* reading width of the conversation */
+        }
+
+        body {
+            background:
+                radial-gradient(circle at 0% 0%, #dfe8f7 0, transparent 40%),
+                radial-gradient(circle at 100% 100%, #e7ecf6 0, transparent 40%),
+                #eef2f7;
+            margin: 0;
+            padding: 0;
+            font-family: 'Segoe UI', system-ui, -apple-system, Arial, sans-serif;
+            -webkit-font-smoothing: antialiased;
+            color: var(--ai-text);
+            height: 100vh;
+            height: 100dvh;
+            overflow: hidden; /* Pinipigilan ang pag-scroll ng buong page para manatili sa pwesto ang header at input */
+            display: flex;
+            flex-direction: column;
+        }
+
+        .ai-fullscreen-wrapper {
+            flex: 1;
+            max-width: 1450px;
+            width: 100%;
+            margin: 0 auto;
+            padding: 16px 20px;
+            box-sizing: border-box;
+            display: flex;
+            flex-direction: column;
+            height: 100vh;
+            height: 100dvh;
+        }
+
+        .ai-workspace-fullscreen {
+            background: #ffffff;
+            border-radius: 22px;
+            box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04), 0 18px 50px rgba(10, 42, 92, 0.12);
+            overflow: hidden;
+            display: flex;
+            flex-direction: column;
+            flex: 1;
+            height: 100%;
+            min-height: 0;
+            border: 1px solid #dbe4f3;
+        }
+
+        /* ---------- Header ---------- */
+        .ai-header-banner {
+            background: linear-gradient(120deg, #072450 0%, var(--ai-navy) 45%, var(--ai-blue) 100%);
+            color: #ffffff;
+            padding: 16px 28px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            flex-wrap: wrap;
+            gap: 14px;
+            border-bottom: 3px solid var(--ai-gold);
+            flex-shrink: 0; /* Sinisigurong hindi sumasama sa pag-scroll ang header */
+            z-index: 10;
+        }
+
+        .ai-identity-block {
+            display: flex;
+            align-items: center;
+            gap: 14px;
+            min-width: 0;
+        }
+
+        .ai-emblem-logo {
+            width: 50px;
+            height: 50px;
+            border-radius: 50%;
+            background: #ffffff;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            box-shadow: 0 0 0 4px rgba(255, 204, 0, 0.18), 0 6px 16px rgba(0, 0, 0, 0.28);
+            flex-shrink: 0;
+            border: 2px solid var(--ai-gold);
+        }
+
+        .ai-identity-block h1 {
+            margin: 0;
+            font-size: 1.3rem;
+            font-weight: 800;
+            letter-spacing: 0.3px;
+            color: #ffffff;
+        }
+
+        .ai-identity-block p {
+            margin: 3px 0 0 0;
+            font-size: 0.85rem;
+            opacity: 0.85;
+            max-width: 720px;
+            line-height: 1.45;
+        }
+
+        .ai-header-controls {
+            display: flex;
+            gap: 10px;
+            align-items: center;
+        }
+
+        .btn-action-pill {
+            background: rgba(255, 255, 255, 0.12);
+            color: #ffffff;
+            border: 1px solid rgba(255, 255, 255, 0.3);
+            padding: 9px 18px;
+            border-radius: 999px;
+            font-size: 0.88rem;
+            font-weight: 600;
+            font-family: inherit;
+            cursor: pointer;
+            text-decoration: none;
+            transition: background-color 0.2s ease, transform 0.2s ease;
+            display: inline-flex;
+            align-items: center;
+            gap: 8px;
+        }
+
+        .btn-action-pill:hover {
+            background: rgba(255, 255, 255, 0.24);
+            transform: translateY(-1px);
+        }
+
+        .btn-action-icon {
+            background: rgba(255, 255, 255, 0.12);
+            color: #ffffff;
+            border: 1px solid rgba(255, 255, 255, 0.3);
+            width: 40px;
+            height: 40px;
+            border-radius: 50%;
+            font-size: 0.95rem;
+            cursor: pointer;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            transition: background-color 0.2s ease, transform 0.3s ease;
+        }
+
+        .btn-action-icon:hover {
+            background: rgba(255, 255, 255, 0.24);
+            transform: rotate(90deg);
+        }
+
+        .btn-action-pill:focus-visible,
+        .btn-action-icon:focus-visible {
+            outline: 3px solid #ffffff;
+            outline-offset: 2px;
+        }
+
+        /* ---------- Conversation ---------- */
+        .chat-messages-container {
+            flex: 1;
+            min-height: 0;
+            /* side padding centres a readable column on wide screens */
+            padding: 30px max(24px, calc((100% - var(--ai-col)) / 2));
+            overflow-y: auto; /* Dito lamang magaganap ang pag-scroll kapag marami nang mensahe */
+            background: var(--ai-canvas);
+            display: flex;
+            flex-direction: column;
+            gap: 22px;
+            scrollbar-width: thin;
+            scrollbar-color: #c3cfe2 transparent;
+        }
+
+        .chat-messages-container::-webkit-scrollbar { width: 8px; }
+        .chat-messages-container::-webkit-scrollbar-thumb { background: #c3cfe2; border-radius: 8px; }
+        .chat-messages-container::-webkit-scrollbar-track { background: transparent; }
+
+        .msg-row {
+            display: flex;
+            gap: 12px;
+            max-width: 86%;
+            animation: fadeInMsg 0.3s ease;
+        }
+
+        @keyframes fadeInMsg {
+            from { opacity: 0; transform: translateY(8px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+
+        .msg-row.user {
+            align-self: flex-end;
+            flex-direction: row-reverse;
+        }
+
+        .msg-row.bot {
+            align-self: flex-start;
+        }
+
+        .msg-avatar {
+            width: 38px;
+            height: 38px;
+            border-radius: 50%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-weight: bold;
+            font-size: 1rem;
+            flex-shrink: 0;
+            overflow: hidden;
+            margin-top: 20px; /* lines the avatar up with the bubble, below the name */
+            box-shadow: 0 3px 10px rgba(15, 23, 42, 0.14);
+            background: #dbe4f3;
+        }
+
+        .msg-row.bot .msg-avatar {
+            background: linear-gradient(135deg, var(--ai-navy), var(--ai-blue));
+            border: 2px solid var(--ai-gold);
+        }
+
+        .msg-row.user .msg-avatar {
+            border: 2px solid #ffffff;
+        }
+
+        .msg-row.user .msg-avatar img {
+            width: 100%;
+            height: 100%;
+            object-fit: cover;
+        }
+
+        .msg-content-group {
+            display: flex;
+            flex-direction: column;
+            max-width: calc(100% - 50px);
+            min-width: 0;
+        }
+
+        .msg-row.user .msg-content-group {
+            align-items: flex-end;
+        }
+
+        .msg-sender-label {
+            font-size: 0.74rem;
+            font-weight: 700;
+            letter-spacing: 0.3px;
+            color: var(--ai-muted);
+            margin-bottom: 5px;
+            padding: 0 6px;
+        }
+
+        .msg-bubble {
+            padding: 14px 18px;
+            border-radius: 20px;
+            font-size: 0.98rem;
+            line-height: 1.65;
+            word-wrap: break-word;
+            overflow-wrap: anywhere;
+        }
+
+        .msg-row.bot .msg-bubble {
+            background: #ffffff;
+            color: var(--ai-text);
+            border: 1px solid var(--ai-line);
+            border-top-left-radius: 6px;
+            box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04), 0 6px 18px rgba(15, 23, 42, 0.05);
+        }
+
+        .msg-row.user .msg-bubble {
+            background: linear-gradient(135deg, var(--ai-blue), var(--ai-navy));
+            color: #ffffff;
+            border-top-right-radius: 6px;
+            box-shadow: 0 6px 18px rgba(11, 79, 168, 0.28);
+        }
+
+        /* Welcome bubble: one paragraph per block, spacing preserved */
+        .msg-bubble.msg-welcome p {
+            margin: 0 0 12px;
+        }
+
+        .msg-bubble.msg-welcome p:last-child {
+            margin-bottom: 0;
+            font-weight: 600;
+            color: var(--ai-ink);
+        }
+
+        .msg-bubble strong {
+            color: var(--ai-navy);
+            font-weight: 700;
+        }
+
+        .msg-row.user .msg-bubble strong {
+            color: var(--ai-gold);
+        }
+
+        .msg-bubble em {
+            color: var(--ai-blue);
+            font-style: normal;
+            font-weight: 600;
+        }
+
+        .msg-row.user .msg-bubble em {
+            color: #dbe8ff;
+        }
+
+        .msg-bubble ul, .msg-bubble ol {
+            margin: 10px 0 10px 20px;
+            padding: 0;
+        }
+
+        .msg-bubble li {
+            margin-bottom: 6px;
+            padding-left: 2px;
+        }
+
+        .msg-bubble li::marker {
+            color: var(--ai-blue);
+        }
+
+        .ai-callout {
+            background: var(--ai-blue-soft);
+            border-left: 4px solid var(--ai-blue);
+            padding: 12px 16px;
+            margin: 12px 0;
+            border-radius: 0 12px 12px 0;
+            font-size: 0.94rem;
+            color: #1a365d;
+        }
+
+        .typing-dots {
+            display: inline-flex;
+            gap: 6px;
+            align-items: center;
+            padding: 6px 4px;
+        }
+
+        .typing-dots span {
+            width: 8px;
+            height: 8px;
+            background: var(--ai-blue);
+            border-radius: 50%;
+            animation: bounceDot 1.3s infinite ease-in-out;
+        }
+
+        .typing-dots span:nth-child(2) { animation-delay: 0.2s; }
+        .typing-dots span:nth-child(3) { animation-delay: 0.4s; }
+
+        @keyframes bounceDot {
+            0%, 80%, 100% { transform: scale(0.6); opacity: 0.4; }
+            40% { transform: scale(1); opacity: 1; }
+        }
+
+        /* ---------- Composer ---------- */
+        .chat-input-section {
+            padding: 14px max(24px, calc((100% - var(--ai-col)) / 2)) 18px;
+            background: linear-gradient(to bottom, var(--ai-canvas), #ffffff 40%);
+            border-top: 1px solid var(--ai-line);
+            flex-shrink: 0; /* Mananatili sa ibaba */
+        }
+
+        .chat-input-form {
+            display: flex;
+            align-items: flex-end;
+            background: #ffffff;
+            border: 1.5px solid #cfdaeb;
+            border-radius: 26px;
+            padding: 6px 6px 6px 20px;
+            transition: border-color 0.2s ease, box-shadow 0.2s ease;
+            box-shadow: 0 4px 16px rgba(15, 23, 42, 0.06);
+        }
+
+        .chat-input-form:focus-within {
+            border-color: var(--ai-blue);
+            box-shadow: 0 0 0 4px rgba(11, 79, 168, 0.12), 0 4px 16px rgba(15, 23, 42, 0.06);
+        }
+
+        .chat-textarea-input {
+            flex: 1;
+            border: none;
+            background: transparent;
+            padding: 11px 0;
+            font-size: 0.98rem;
+            font-family: inherit;
+            resize: none;
+            max-height: 120px;
+            outline: none;
+            color: var(--ai-ink);
+            line-height: 1.5;
+        }
+
+        .chat-textarea-input::placeholder {
+            color: #94a3b8;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+        }
+
+        .btn-send-msg {
+            background: linear-gradient(135deg, var(--ai-blue), var(--ai-navy));
+            color: #ffffff;
+            border: none;
+            border-radius: 50%;
+            width: 44px;
+            height: 44px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            cursor: pointer;
+            transition: transform 0.2s ease, box-shadow 0.2s ease, opacity 0.2s ease;
+            flex-shrink: 0;
+            margin-left: 10px;
+            box-shadow: 0 4px 12px rgba(11, 79, 168, 0.35);
+        }
+
+        .btn-send-msg:hover:not(:disabled) {
+            transform: scale(1.06);
+            box-shadow: 0 6px 16px rgba(11, 79, 168, 0.45);
+        }
+
+        .btn-send-msg:focus-visible {
+            outline: none;
+            box-shadow: 0 0 0 3px #ffffff, 0 0 0 5px var(--ai-blue);
+        }
+
+        .btn-send-msg:disabled {
+            background: #b8c6dc;
+            cursor: not-allowed;
+            box-shadow: none;
+        }
+
+        .ai-footer-note {
+            font-size: 0.74rem;
+            color: var(--ai-muted);
+            margin-top: 9px;
+            text-align: center;
+            line-height: 1.4;
+        }
+
+        @media (max-width: 768px) {
+            .ai-fullscreen-wrapper { padding: 0; }
+            .ai-workspace-fullscreen { border-radius: 0; border: none; }
+            .ai-header-banner { padding: 12px 16px; }
+            .ai-identity-block p { display: none; }
+            .ai-identity-block h1 { font-size: 1.1rem; }
+            .ai-emblem-logo { width: 42px; height: 42px; }
+            .chat-messages-container { padding: 20px 14px; gap: 18px; }
+            .msg-row { max-width: 96%; gap: 8px; }
+            .msg-avatar { width: 32px; height: 32px; }
+            .msg-content-group { max-width: calc(100% - 40px); }
+            .msg-bubble { padding: 12px 15px; font-size: 0.95rem; }
+            .chat-input-section { padding: 10px 12px 14px 12px; }
+        }
+
+        @media (prefers-reduced-motion: reduce) {
+            .msg-row, .typing-dots span { animation: none; }
+        }
+    </style>
+    <link rel="stylesheet" href="responsive.css">
+</head>
+<body>
+    <div class="ai-fullscreen-wrapper">
+        <div class="ai-workspace-fullscreen">
+            <div class="ai-header-banner">
+                <div class="ai-identity-block">
+                    <div class="ai-emblem-logo">
+                        <svg viewBox="0 0 64 64" fill="none" xmlns="http://www.w3.org/2000/svg" style="width: 38px; height: 38px;">
+                            <circle cx="32" cy="32" r="30" fill="url(#headerBgGrad)"/>
+                            <defs>
+                                <linearGradient id="headerBgGrad" x1="10" y1="10" x2="54" y2="54" gradientUnits="userSpaceOnUse">
+                                    <stop stop-color="#004085"/>
+                                    <stop offset="1" stop-color="#001f3f"/>
+                                </linearGradient>
+                            </defs>
+                            <path d="M19 35L32 23L45 35V43H39V35H25V43H19V35Z" fill="#FFFFFF" fill-opacity="0.95"/>
+                            <path d="M32 13C32 17 35 20 39 21C35 22 32 25 32 29C32 25 29 22 25 21C29 20 32 17 32 13Z" fill="#FFCC00"/>
+                        </svg>
+                    </div>
+                    <div>
+                        <h1>E-Kabarangay AI Gabay</h1>
+                        <p>Your 24/7 AI guide for Barangay 3 laws, ordinances, Katarungang Pambarangay, services, and resident rights.</p>
+                    </div>
+                </div>
+                <div class="ai-header-controls">
+                    <button type="button" class="btn-action-pill" onclick="goBack()" title="Bumalik sa nakaraang pahina">
+                        <i class="fas fa-arrow-left"></i> Back
+                    </button>
+                    <button type="button" class="btn-action-icon" onclick="clearConversation()" title="Clear conversation" aria-label="Clear conversation">
+                        <i class="fas fa-rotate-right"></i>
+                    </button>
+                </div>
+            </div>
+
+            <div class="chat-messages-container" id="chatMessages">
+                <div class="msg-row bot">
+                    <div class="msg-avatar">
+                        <svg viewBox="0 0 64 64" fill="none" xmlns="http://www.w3.org/2000/svg" style="width: 28px; height: 28px;">
+                            <circle cx="32" cy="32" r="30" fill="#003366"/>
+                            <path d="M19 35L32 23L45 35V43H39V35H25V43H19V35Z" fill="#FFFFFF"/>
+                            <path d="M32 13C32 17 35 20 39 21C35 22 32 25 32 29C32 25 29 22 25 21C29 20 32 17 32 13Z" fill="#FFCC00"/>
+                        </svg>
+                    </div>
+                    <div class="msg-content-group">
+                        <span class="msg-sender-label" style="color: #004085;">E-Kabarangay AI Gabay</span>
+                        <div class="msg-bubble msg-welcome">
+                            <p>Magandang araw, <span data-ek="firstname"></span>! Ako ang iyong E-Kabarangay AI Gabay.</p>
+                            <p>Narito ako upang tumulong sa anumang usaping may kinalaman sa barangay—mula sa mga batas at ordinansa, mga proseso at serbisyo, hanggang sa iyong mga karapatan bilang residente.</p>
+                            <p>Paano kita matutulungan ngayon?</p>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="chat-input-section">
+                <form class="chat-input-form" id="aiChatForm">
+                    <textarea 
+                        id="userPromptInput" 
+                        class="chat-textarea-input" 
+                        placeholder="Magtanong dito tungkol sa batas, ordinansa, karapatan, o serbisyo ng barangay..." 
+                        rows="1" 
+                        required
+                    ></textarea>
+                    <button type="submit" class="btn-send-msg" id="sendBtn" title="Ipadala">
+                        <i class="fas fa-paper-plane"></i>
+                    </button>
+                </form>
+                <div class="ai-footer-note">
+                    E-Kabarangay AI Gabay provides general legal & administrative guidance based on Philippine laws and Barangay 3 ordinances.
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        let userAvatarSrc = '';
+        let residentFullName = '';
+        let userFirstName = '';
+
+        // Session check + resident info (was the PHP block at the top of AI.php)
+        EK.run(async function () {
+            const account = await EK.requireLogin();
+            const user = await EK.myResident(account.id, 'id, first_name, last_name, id_picture');
+            if (!user) EK.die('Profile not found.');
+            userAvatarSrc = EK.idPicUrl(user.id_picture);
+            residentFullName = user.first_name + ' ' + user.last_name;
+            userFirstName = user.first_name;
+            document.querySelectorAll('[data-ek="firstname"]').forEach(function (el) { el.textContent = user.first_name; });
+        });
+        const chatMessages = document.getElementById('chatMessages');
+        const aiChatForm = document.getElementById('aiChatForm');
+        const userPromptInput = document.getElementById('userPromptInput');
+        const sendBtn = document.getElementById('sendBtn');
+
+        let conversationHistory = [];
+
+        userPromptInput.addEventListener('input', function() {
+            this.style.height = 'auto';
+            this.style.height = Math.min(this.scrollHeight, 120) + 'px';
+        });
+
+        userPromptInput.addEventListener('keydown', function(e) {
+            if (e.key === 'Enter' && !e.shiftKey) {
+                e.preventDefault();
+                aiChatForm.dispatchEvent(new Event('submit'));
+            }
+        });
+
+        function escapeHTML(str) {
+            const div = document.createElement('div');
+            div.innerText = str;
+            return div.innerHTML;
+        }
+
+        function formatMarkdown(text) {
+            let safe = escapeHTML(text);
+            safe = safe.replace(/\*\*(.*?)\*\*/g, '<strong>$1</strong>');
+            safe = safe.replace(/\*(.*?)\*/g, '<em>$1</em>');
+            safe = safe.replace(/^\s*[-*]\s+(.*)$/gm, '<li>$1</li>');
+            safe = safe.replace(/(<li>.*<\/li>)/s, '<ul>$1</ul>');
+            safe = safe.replace(/\n/g, '<br>');
+            return safe;
+        }
+
+        function appendUserMessage(text) {
+            const row = document.createElement('div');
+            row.className = 'msg-row user';
+            row.innerHTML = `
+                <div class="msg-avatar"><img src="${escapeHTML(userAvatarSrc)}" alt="Resident"></div>
+                <div class="msg-content-group">
+                    <span class="msg-sender-label" style="text-align: right; color: #333333;">${escapeHTML(residentFullName)}</span>
+                    <div class="msg-bubble">${escapeHTML(text).replace(/\n/g, '<br>')}</div>
+                </div>
+            `;
+            chatMessages.appendChild(row);
+            chatMessages.scrollTop = chatMessages.scrollHeight;
+        }
+
+        function appendTypingIndicator() {
+            const row = document.createElement('div');
+            row.className = 'msg-row bot';
+            row.id = 'aiTypingRow';
+            row.innerHTML = `
+                <div class="msg-avatar">
+                    <svg viewBox="0 0 64 64" fill="none" xmlns="http://www.w3.org/2000/svg" style="width: 28px; height: 28px;">
+                        <circle cx="32" cy="32" r="30" fill="#003366"/>
+                        <path d="M19 35L32 23L45 35V43H39V35H25V43H19V35Z" fill="#FFFFFF"/>
+                        <path d="M32 13C32 17 35 20 39 21C35 22 32 25 32 29C32 25 29 22 25 21C29 20 32 17 32 13Z" fill="#FFCC00"/>
+                    </svg>
+                </div>
+                <div class="msg-content-group">
+                    <span class="msg-sender-label" style="color: #004085;">E-Kabarangay AI Gabay</span>
+                    <div class="msg-bubble">
+                        <div class="typing-dots"><span></span><span></span><span></span></div>
+                    </div>
+                </div>
+            `;
+            chatMessages.appendChild(row);
+            chatMessages.scrollTop = chatMessages.scrollHeight;
+        }
+
+        function removeTypingIndicator() {
+            const typingRow = document.getElementById('aiTypingRow');
+            if (typingRow) typingRow.remove();
+        }
+
+        function appendBotMessage(markdownText) {
+            const row = document.createElement('div');
+            row.className = 'msg-row bot';
+            row.innerHTML = `
+                <div class="msg-avatar">
+                    <svg viewBox="0 0 64 64" fill="none" xmlns="http://www.w3.org/2000/svg" style="width: 28px; height: 28px;">
+                        <circle cx="32" cy="32" r="30" fill="#003366"/>
+                        <path d="M19 35L32 23L45 35V43H39V35H25V43H19V35Z" fill="#FFFFFF"/>
+                        <path d="M32 13C32 17 35 20 39 21C35 22 32 25 32 29C32 25 29 22 25 21C29 20 32 17 32 13Z" fill="#FFCC00"/>
+                    </svg>
+                </div>
+                <div class="msg-content-group">
+                    <span class="msg-sender-label" style="color: #004085;">E-Kabarangay AI Gabay</span>
+                    <div class="msg-bubble">${formatMarkdown(markdownText)}</div>
+                </div>
+            `;
+            chatMessages.appendChild(row);
+            chatMessages.scrollTop = chatMessages.scrollHeight;
+        }
+
+        // Back to the page the resident came from; dashboard when opened directly
+        function goBack() {
+            let sameSiteReferrer = false;
+            try { sameSiteReferrer = !!document.referrer && new URL(document.referrer).origin === location.origin; } catch (e) {}
+            if (sameSiteReferrer && history.length > 1) history.back();
+            else window.location.href = 'dashboard.html';
+        }
+
+        function clearConversation() {
+            conversationHistory = [];
+            chatMessages.innerHTML = `
+                <div class="msg-row bot">
+                    <div class="msg-avatar">
+                        <svg viewBox="0 0 64 64" fill="none" xmlns="http://www.w3.org/2000/svg" style="width: 28px; height: 28px;">
+                            <circle cx="32" cy="32" r="30" fill="#003366"/>
+                            <path d="M19 35L32 23L45 35V43H39V35H25V43H19V35Z" fill="#FFFFFF"/>
+                            <path d="M32 13C32 17 35 20 39 21C35 22 32 25 32 29C32 25 29 22 25 21C29 20 32 17 32 13Z" fill="#FFCC00"/>
+                        </svg>
+                    </div>
+                    <div class="msg-content-group">
+                        <span class="msg-sender-label" style="color: #004085;">E-Kabarangay AI Gabay</span>
+                        <div class="msg-bubble">
+                            Nagsimula na tayo ng bagong usapan, <strong>${escapeHTML(userFirstName)}</strong>. Ano ang nais mong malaman tungkol sa mga batas, ordinansa, o karapatan sa Barangay 3?
+                        </div>
+                    </div>
+                </div>
+            `;
+        }
+
+        aiChatForm.addEventListener('submit', async function(e) {
+            e.preventDefault();
+            const message = userPromptInput.value.trim();
+            if (!message) return;
+
+            appendUserMessage(message);
+            userPromptInput.value = '';
+            userPromptInput.style.height = 'auto';
+            userPromptInput.disabled = true;
+            sendBtn.disabled = true;
+
+            appendTypingIndicator();
+
+            try {
+                const response = await EK.api('/api/ai', {
+                    message: message,
+                    history: conversationHistory
+                });
+
+                const data = await response.json();
+                removeTypingIndicator();
+
+                if (data.status === 'success') {
+                    appendBotMessage(data.reply);
+                    conversationHistory.push({ role: 'user', text: message });
+                    conversationHistory.push({ role: 'model', text: data.reply });
+                    if (conversationHistory.length > 24) {
+                        conversationHistory = conversationHistory.slice(-24);
+                    }
+                } else {
+                    appendBotMessage('⚠️ ' + (data.message || 'Hindi ko po ma-proseso ang iyong katanungan ngayon. Subukan muli maya-maya.'));
+                }
+            } catch (err) {
+                removeTypingIndicator();
+                appendBotMessage('⚠️ Mayroon pong problema sa koneksyon. Pakitingnan ang internet at subukang muli.');
+            } finally {
+                userPromptInput.disabled = false;
+                sendBtn.disabled = false;
+                userPromptInput.focus();
+            }
+        });
+    </script>
+</body>
+</html>

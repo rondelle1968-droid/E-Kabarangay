@@ -1,0 +1,232 @@
+<!DOCTYPE html>
+<html lang="en" class="ek-loading">
+<head>
+    <style>html.ek-loading body{visibility:hidden}</style>
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+    <script src="/api/config"></script>
+    <script src="js/ek.js"></script>
+    <script src="js/ek-dialog.js"></script>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Resident Details</title>
+    <link rel="stylesheet" href="admin_portal-style.css">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css">
+    <style>
+        .rv-page { max-width: 1040px; margin: 32px auto; padding: 0 20px 40px; box-sizing: border-box; }
+        .rv-topbar { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 16px; }
+        .back-btn {
+            display: inline-flex; align-items: center; gap: 8px;
+            background: #fff; color: #1545a2; padding: 9px 18px; border-radius: 8px;
+            text-decoration: none; font-weight: 600; font-size: 0.9rem;
+            box-shadow: 0 2px 8px rgba(0,0,0,0.15); transition: background 0.2s, transform 0.2s;
+        }
+        .back-btn:hover { background: #eef3ff; transform: translateX(-2px); }
+        .rv-topbar h1 { color: #fff; font-size: 1.25rem; margin: 0; letter-spacing: 0.5px; }
+
+        .rv-shell { background: #f4f6fb; border-radius: 16px; overflow: hidden; box-shadow: 0 10px 30px rgba(0,0,0,0.25); }
+
+        .rv-profile {
+            display: flex; align-items: center; gap: 22px; padding: 26px 30px;
+            background: linear-gradient(135deg, #1545a2 0%, #2f6fd6 100%); color: #fff;
+        }
+        .rv-avatar {
+            width: 96px; height: 96px; border-radius: 50%; object-fit: cover; flex-shrink: 0;
+            border: 4px solid rgba(255,255,255,0.85); background: #dfe7f7;
+        }
+        .rv-avatar-fallback {
+            width: 96px; height: 96px; border-radius: 50%; flex-shrink: 0; display: flex; align-items: center; justify-content: center;
+            border: 4px solid rgba(255,255,255,0.85); background: rgba(255,255,255,0.18); font-size: 2.4rem;
+        }
+        .rv-name { font-size: 1.6rem; font-weight: 700; margin: 0 0 8px; line-height: 1.2; }
+        .rv-chips { display: flex; flex-wrap: wrap; gap: 8px; }
+        .rv-chip {
+            display: inline-flex; align-items: center; gap: 6px; padding: 4px 12px; border-radius: 20px;
+            background: rgba(255,255,255,0.18); font-size: 0.8rem; font-weight: 600;
+        }
+        .rv-chip.approved { background: #28a745; color: #fff; }
+        .rv-chip.pending { background: #f1c40f; color: #3d3100; }
+        .rv-chip.rejected { background: #dc3545; color: #fff; }
+
+        .rv-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 18px; padding: 24px 30px 30px; }
+        .rv-card { background: #fff; border-radius: 12px; padding: 18px 20px; box-shadow: 0 2px 10px rgba(0,0,0,0.06); }
+        .rv-card.wide { grid-column: 1 / -1; }
+        .rv-card h2 {
+            display: flex; align-items: center; gap: 10px; margin: 0 0 14px; padding-bottom: 10px;
+            font-size: 0.85rem; letter-spacing: 0.8px; color: #1545a2; border-bottom: 2px solid #eef1f7;
+        }
+        .rv-card h2 i { width: 30px; height: 30px; border-radius: 8px; display: inline-flex; align-items: center; justify-content: center; font-size: 0.85rem; }
+        .ic-blue   { background: #e6eeff; color: #1545a2; }
+        .ic-green  { background: #e3f7ea; color: #1e8e4e; }
+        .ic-yellow { background: #fff6d6; color: #a07800; }
+        .ic-red    { background: #fde8e6; color: #c0392b; }
+        .ic-purple { background: #f1e8fb; color: #7d3cb5; }
+
+        .rv-fields { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px 20px; }
+        .rv-fields.three { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+        .rv-field label { display: block; font-size: 0.72rem; text-transform: uppercase; letter-spacing: 0.6px; color: #8a93a6; margin-bottom: 3px; }
+        .rv-field p { margin: 0; font-size: 0.95rem; font-weight: 600; color: #2d3446; word-break: break-word; }
+        .rv-field p.highlight { color: #1545a2; }
+        .rv-field.full { grid-column: 1 / -1; }
+        .rv-tag { display: inline-block; margin-top: 6px; padding: 3px 10px; border-radius: 6px; background: #e6eeff; color: #1545a2; font-size: 0.78rem; font-weight: 600; }
+        .rv-badge { display: inline-block; padding: 3px 12px; border-radius: 20px; font-size: 0.82rem; font-weight: 700; }
+        .rv-badge.yes { background: #fff6d6; color: #8a6700; }
+        .rv-badge.no  { background: #eef1f7; color: #5b6478; }
+
+        @media (max-width: 760px) {
+            .rv-grid, .rv-fields, .rv-fields.three { grid-template-columns: 1fr; }
+            .rv-profile { flex-direction: column; text-align: center; }
+            .rv-chips { justify-content: center; }
+            .rv-topbar { flex-direction: column; align-items: flex-start; }
+        }
+    </style>
+    <link rel="stylesheet" href="responsive.css">
+</head>
+<body style="background: #1545a2;">
+    <div class="rv-page">
+        <div class="rv-topbar">
+            <a href="resident_validation.html" class="back-btn" id="ek-back"><i class="fas fa-arrow-left"></i> Back</a>
+            <h1>Resident Personal Details</h1>
+        </div>
+
+        <div class="rv-shell">
+            <div class="rv-profile">
+                <img class="rv-avatar" id="ek-avatar" alt="ID Picture" style="display:none;">
+                <div class="rv-avatar-fallback" id="ek-avatar-fallback"><i class="fas fa-user"></i></div>
+                <div>
+                    <p class="rv-name" data-f="full_name"></p>
+                    <div class="rv-chips">
+                        <span class="rv-chip rv-status" id="ek-status-chip" title="Registration approval status"><i class="fas fa-circle-check"></i> <span data-f="status" data-default="Pending"></span></span>
+                    </div>
+                </div>
+            </div>
+
+            <div class="rv-grid">
+                <div class="rv-card wide">
+                    <h2><i class="fas fa-id-card ic-blue"></i> PERSONAL INFORMATION</h2>
+                    <div class="rv-fields three">
+                        <div class="rv-field"><label>First Name</label><p data-f="first_name"></p></div>
+                        <div class="rv-field"><label>Middle Name</label><p data-f="middle_name" data-default="-"></p></div>
+                        <div class="rv-field"><label>Last Name</label><p data-f="last_name"></p></div>
+                        <div class="rv-field"><label>Sex</label><p data-f="sex"></p></div>
+                        <div class="rv-field"><label>Age</label><p data-f="age"></p></div>
+                        <div class="rv-field"><label>Date of Birth</label><p data-f="dob_fmt"></p></div>
+                        <div class="rv-field"><label>Civil Status</label><p data-f="civil_status"></p></div>
+                        <div class="rv-field"><label>Place of Birth</label><p data-f="place_of_birth"></p></div>
+                        <div class="rv-field"><label>Religion</label><p data-f="religion"></p></div>
+                        <div class="rv-field"><label>Contact</label><p class="highlight" data-f="contact_no"></p></div>
+                        <div class="rv-field"><label>Email Address</label><p class="highlight" data-f="email"></p></div>
+                    </div>
+                </div>
+
+                <div class="rv-card">
+                    <h2><i class="fas fa-graduation-cap ic-green"></i> EDUCATION &amp; EMPLOYMENT</h2>
+                    <div class="rv-fields">
+                        <div class="rv-field full"><label>Educational Attainment</label><p data-f="educational_attainment" data-default="-"></p></div>
+                        <div class="rv-field full"><label>Employment</label><p data-f="employment_status" data-default="-"></p></div>
+                    </div>
+                </div>
+
+                <div class="rv-card">
+                    <h2><i class="fas fa-wheelchair ic-purple"></i> PERSON WITH DISABILITY (PWD)</h2>
+                    <div class="rv-fields">
+                        <div class="rv-field full"><label>PWD Status</label><p><span class="rv-badge no" id="ek-pwd-badge">No</span></p></div>
+                        <div class="rv-field full"><label>Type of Disability</label><p data-f="pwd_details" data-default="-"></p></div>
+                    </div>
+                </div>
+
+                <div class="rv-card wide">
+                    <h2><i class="fas fa-location-dot ic-blue"></i> ADDRESS</h2>
+                    <div class="rv-fields">
+                        <div class="rv-field">
+                            <label>Current Address</label>
+                            <p data-f="cur_address"></p>
+                            <span class="rv-tag" data-f="residence_type"></span>
+                        </div>
+                        <div class="rv-field">
+                            <label>Permanent Address</label>
+                            <p data-f="per_address"></p>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="rv-card">
+                    <h2><i class="fas fa-house ic-yellow"></i> HOUSEHOLD INFORMATION</h2>
+                    <div class="rv-fields">
+                        <div class="rv-field"><label>Toilet Type</label><p data-f="toilet_type" data-default="-"></p></div>
+                        <div class="rv-field"><label>Water Source</label><p data-f="water_source" data-default="-"></p></div>
+                        <div class="rv-field"><label>Using Iodized Salt</label><p data-f="iodized_salt" data-default="-"></p></div>
+                        <div class="rv-field"><label>Using Iron Fortified Rice</label><p data-f="iron_fortified_rice" data-default="-"></p></div>
+                    </div>
+                </div>
+
+                <div class="rv-card">
+                    <h2><i class="fas fa-heart-pulse ic-red"></i> HEALTH STATUS</h2>
+                    <div class="rv-fields">
+                        <div class="rv-field"><label>Maternal Status</label><p data-f="pregnancy_status" data-default="None"></p></div>
+                        <div class="rv-field"><label>Breastfeeding Type</label><p data-f="breastfeeding_type" data-default="-"></p></div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+    <script>
+        // Port of view_resident.php
+        EK.run(async function () {
+            const params = new URLSearchParams(location.search);
+            if (!params.get('id')) EK.redirect('admin_portal.html');
+
+            // Determine where to go back to
+            const backUrl = (params.get('from') || 'resident_validation.php').replace(/\.php(?=$|\?)/, '.html');
+            document.getElementById('ek-back').setAttribute('href', backUrl);
+
+            const { data: r } = await EK.sb.from('residents')
+                .select('*, accounts(email), address(*), household_info(*)')
+                .eq('id', params.get('id')).maybeSingle();
+            if (!r) EK.redirect(backUrl);
+
+            const cur = EK.addr(r.address, 'current');
+            const per = EK.addr(r.address, 'permanent');
+            const h = EK.hhInfo(r.household_info) || {};
+            const join = function (a) { return a ? [a.street, a.barangay, a.municipality, a.province].map(function (v) { return v ?? ''; }).join(', ') : ', , , '; };
+            const isPwd = String(r.is_pwd ?? '').toLowerCase() === 'yes';
+            const values = Object.assign({}, r, {
+                full_name: [r.first_name, r.middle_name, r.last_name].filter(function (v) { return v; }).join(' '),
+                email: r.accounts ? r.accounts.email : '',
+                age: EK.age(r.dob),
+                age_label: EK.age(r.dob) + ' yrs old',
+                dob_fmt: EK.phpDate('d/m/Y', r.dob),
+                cur_address: join(cur),
+                residence_type: cur ? cur.residence_type : '',
+                per_address: join(per),
+                toilet_type: h.toilet_type, water_source: h.water_source,
+                iodized_salt: h.iodized_salt, iron_fortified_rice: h.iron_fortified_rice,
+                pwd_details: isPwd ? (r.pwd_details || 'Not specified') : null
+            });
+            document.querySelectorAll('[data-f]').forEach(function (el) {
+                const v = values[el.dataset.f];
+                el.textContent = (v === null || v === undefined || v === '') ? (el.dataset.default || '') : v;
+            });
+            document.querySelectorAll('.rv-tag[data-f]').forEach(function (el) { if (!el.textContent) el.style.display = 'none'; });
+
+            // PWD status
+            const badge = document.getElementById('ek-pwd-badge');
+            badge.textContent = isPwd ? 'Yes' : 'No';
+            badge.className = 'rv-badge ' + (isPwd ? 'yes' : 'no');
+
+            // approval indicator (the only tag kept in the header)
+            const st = String(r.status ?? 'Pending').toLowerCase();
+            const chip = document.getElementById('ek-status-chip');
+            chip.classList.add(st === 'approved' ? 'approved' : st === 'rejected' ? 'rejected' : 'pending');
+            chip.querySelector('i').className = 'fas ' + (st === 'approved' ? 'fa-circle-check' : st === 'rejected' ? 'fa-circle-xmark' : 'fa-hourglass-half');
+
+            // ID picture (falls back to an icon when missing)
+            if (r.id_picture) {
+                const img = document.getElementById('ek-avatar');
+                img.onload = function () { img.style.display = ''; document.getElementById('ek-avatar-fallback').style.display = 'none'; };
+                img.src = EK.idPicUrl(r.id_picture);
+            }
+        });
+    </script>
+    <script src="js/admin-ai-widget.js"></script>
+</body>
+</html>

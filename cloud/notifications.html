@@ -1,0 +1,74 @@
+<!DOCTYPE html>
+<html lang="en" class="ek-loading">
+<head>
+    <style>html.ek-loading body{visibility:hidden}</style>
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+    <script src="/api/config"></script>
+    <script src="js/ek.js"></script>
+    <script src="js/ek-dialog.js"></script>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Notifications | E-Kabarangay</title>
+    <link rel="stylesheet" href="dashboard-style.css">
+    <link rel="stylesheet" href="resident-ui.css">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css">
+    <link rel="stylesheet" href="responsive.css">
+</head>
+<body class="ekr ekr-notifications">
+    <div class="notif-container notif-page">
+        <div class="notif-topbar">
+            <div class="notif-heading">
+                <div class="notif-heading-icon" aria-hidden="true"><i class="fas fa-bell"></i></div>
+                <div>
+                    <h2>Notifications</h2>
+                    <p id="ek-notif-sub">Updates about your account and requests</p>
+                </div>
+            </div>
+            <a href="dashboard.html" class="back-link"><i class="fas fa-arrow-left"></i> Back to Dashboard</a>
+        </div>
+
+        <div id="ek-notifs"></div>
+    </div>
+    <script>
+        // Port of notifications.php
+        EK.run(async function () {
+            const account = await EK.requireLogin();
+            const resident = await EK.myResident(account.id, 'id');
+            if (!resident) EK.die('Resident record not found.');
+
+            // Mark all as read when visiting this page
+            await EK.rpc('mark_my_notifications_read');
+
+            const { data: notifications, error } = await EK.sb.from('notifications').select('*')
+                .eq('resident_id', resident.id).order('created_at', { ascending: false });
+            if (error) throw error;
+
+            const box = document.getElementById('ek-notifs');
+            if (!notifications.length) {
+                box.outerHTML = '<div class="notif-empty"><i class="far fa-bell-slash"></i><p>No notifications yet.</p></div>';
+                return;
+            }
+            document.getElementById('ek-notif-sub').textContent = notifications.length + (notifications.length === 1 ? ' notification' : ' notifications');
+
+            // Visual tone from the message text (display only)
+            function tone(msg) {
+                const m = String(msg || '').toLowerCase();
+                if (/has been declined/.test(m)) return { cls: 'is-danger', icon: 'fa-circle-xmark', tag: 'Declined' };
+                if (/was rejected|has been rejected/.test(m)) return { cls: 'is-danger', icon: 'fa-circle-xmark', tag: 'Rejected' };
+                if (/has been approved/.test(m)) return { cls: 'is-success', icon: 'fa-circle-check', tag: 'Approved' };
+                if (/\bpending\b/.test(m)) return { cls: 'is-warning', icon: 'fa-hourglass-half', tag: 'Pending' };
+                return { cls: '', icon: 'fa-bell', tag: '' };
+            }
+            box.outerHTML = '<div class="notif-list">' + notifications.map(function (n) {
+                const t = tone(n.message);
+                return '<div class="notif-item ' + t.cls + '">'
+                    + '<div class="notif-icon" aria-hidden="true"><i class="fas ' + t.icon + '"></i></div>'
+                    + '<div class="notif-body"><p>' + EK.esc(n.message) + '</p>'
+                    + '<div class="notif-date"><i class="far fa-clock" aria-hidden="true"></i>' + EK.phpDate('F j, Y, g:i a', n.created_at) + '</div></div>'
+                    + (t.tag ? '<span class="notif-tag">' + t.tag + '</span>' : '')
+                    + '</div>';
+            }).join('') + '</div>';
+        });
+    </script>
+</body>
+</html>

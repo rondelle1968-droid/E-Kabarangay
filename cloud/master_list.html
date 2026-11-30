@@ -1,0 +1,481 @@
+<!DOCTYPE html>
+<html lang="en" class="ek-loading">
+<head>
+    <style>html.ek-loading body{visibility:hidden}</style>
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+    <script src="/api/config"></script>
+    <script src="js/ek.js"></script>
+    <script src="js/ek-dialog.js"></script>
+    <script src="https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js"></script>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Master List | E-Kabarangay</title>
+    <link rel="stylesheet" href="admin_portal-style.css">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css">
+    <style>
+        .unified-card { background: white; padding: 20px; border-radius: 12px; box-shadow: 0 4px 15px rgba(0,0,0,0.08); margin-top: 10px; }
+        .filter-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: 10px; margin-bottom: 15px; padding-bottom: 15px; border-bottom: 1px solid #eee; }
+        .filter-grid select, .filter-grid input { padding: 6px 10px; border: 1px solid #ddd; border-radius: 6px; width: 100%; outline: none; font-size: 0.85rem; box-sizing: border-box; background: #fff; }
+        .filter-grid select:focus, .filter-grid input:focus, .search-container input:focus { border-color: #1545a2; }
+        .filter-grid select.is-set, .filter-grid input.is-set { border-color: #1545a2; background: #eef3ff; }
+        .age-range { display: flex; gap: 6px; align-items: center; }
+        .age-range span { font-size: 0.8rem; color: #888; }
+        .search-hint { font-size: 0.75rem; color: #888; margin: -8px 0 15px 4px; }
+        .result-bar { display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap; margin-top: 18px; }
+        .result-count { font-size: 0.85rem; color: #555; }
+        .result-count strong { color: #1545a2; }
+        .export-buttons { display: flex; gap: 8px; }
+        .btn-export { border: none; color: white; padding: 7px 14px; border-radius: 6px; font-weight: 600; font-size: 0.82rem; cursor: pointer; display: flex; align-items: center; gap: 7px; }
+        .btn-export.excel { background: #1d6f42; }
+        .btn-export.excel:hover { background: #155232; }
+        .btn-export.print { background: #1545a2; }
+        .btn-export.print:hover { background: #0f3482; }
+        .btn-export:disabled { opacity: 0.5; cursor: not-allowed; }
+        .search-container { position: relative; margin-bottom: 15px; max-width: 450px; }
+        .search-container input { width: 100%; padding: 8px 35px; border-radius: 20px; border: 1px solid #e0e0e0; font-size: 0.85rem; }
+        .search-container i { position: absolute; left: 12px; top: 10px; color: #aaa; font-size: 0.85rem; }
+        .action-bar { display: flex; justify-content: flex-end; align-items: center; margin-bottom: 15px; gap: 10px; }
+        .btn-archive-link { background: #ff7675; color: white; padding: 8px 15px; border-radius: 6px; text-decoration: none; font-weight: 600; display: flex; align-items: center; gap: 8px; font-size: 0.85rem; transition: background 0.3s; }
+        .btn-assign { background: #0984e3; color: white; padding: 8px 15px; border-radius: 6px; text-decoration: none; font-weight: 600; display: flex; align-items: center; gap: 8px; font-size: 0.85rem; }
+        .filter-buttons { display: flex; gap: 10px; align-items: center; }
+        .filter-buttons .nav-btn { padding: 6px 15px; font-size: 0.8rem; border-radius: 6px; border: none; color: white; font-weight: bold; cursor: pointer; }
+        .resident-table { font-size: 0.85rem; width: 100%; border-collapse: collapse; }
+        .resident-table th, .resident-table td { padding: 8px; text-align: left; border-bottom: 1px solid #f0f0f0; }
+    </style>
+    <link rel="stylesheet" href="responsive.css">
+</head>
+<body>
+    <header class="admin-header">
+        <div class="logo-section">
+            <img src="BHPS logo.png" class="portal-logo" alt="Logo">
+            <h1>MASTER LIST</h1>
+        </div>
+        <a href="logout.html" class="btn-logout">Log out</a>
+    </header>
+
+    <nav class="admin-nav">
+        <a href="admin_portal.html" class="nav-btn ">Dashboard</a>
+        <a href="master_list.html" class="nav-btn active">Master List</a>
+        <a href="announcements.html" class="nav-btn ">Announcement</a>
+        <a href="admin_requests.html" class="nav-btn ">Requests</a>
+        <a href="resident_validation.html" class="nav-btn ">
+            Resident Validation <span data-ek="pending-badge"></span>
+        </a>
+        <a href="tracking.html" class="nav-btn ">Tracking</a>
+    </nav>
+
+    <main class="main-content-layout" style="display: block; padding: 0 40px 40px;">
+        <div class="unified-card">
+            <div class="action-bar">
+                <a href="manage_households.html" class="btn-assign"><i class="fas fa-house-user"></i> Assign Household and Family</a>
+                <a href="archive_page.html" class="btn-archive-link"><i class="fas fa-archive"></i> View Resident Archive</a>
+            </div>
+
+            <div class="search-container">
+                <i class="fas fa-search"></i>
+                <input type="text" id="liveSearch" placeholder="Search name, age, sex, education, occupation, address, PWD...">
+            </div>
+            <p class="search-hint">Examples: <em>maria</em>, <em>female</em>, <em>25</em>, <em>20-30</em>, <em>60+</em>, <em>below 18</em>, <em>male high school</em>, <em>pwd</em></p>
+
+            <form method="GET" id="ek-filter-form">
+                <div class="filter-grid">
+                    <select name="sex">
+                        <option value="">All Sex</option>
+                        <option value="Male">Male</option>
+                        <option value="Female">Female</option>
+                    </select>
+                    <div class="age-range">
+                        <input type="number" name="age_min" min="0" max="130" placeholder="Age from">
+                        <span>to</span>
+                        <input type="number" name="age_max" min="0" max="130" placeholder="Age to">
+                    </div>
+                    <select name="pwd">
+                        <option value="">PWD status</option>
+                        <option value="Yes">PWD only</option>
+                        <option value="No">Non-PWD only</option>
+                    </select>
+                    <select name="age_group">
+                        <option value="">All Age</option>
+                        <option value="Youth">Youth (15-30 yrs)</option>
+                        <option value="Infants">Infants</option>
+                        <option value="Seniors">Seniors</option>
+                    </select>
+                    <select name="civil_status">
+                        <option value="">Civil Status</option>
+                        <option value="Single">Single</option>
+                            <option value="Married">Married</option>
+                            <option value="Separated">Separated</option>
+                            <option value="Divorced">Divorced</option>
+                            <option value="Widowed">Widowed</option>
+                            <option value="Live-in">Live-in</option>
+                    </select>
+                    <select name="occupation">
+                        <option value="">Occupation</option>
+                        <option value="Employed">Employed</option>
+                            <option value="Unemployed">Unemployed</option>
+                            <option value="Self-employed">Self-employed</option>
+                            <option value="Student">Student</option>
+                            <option value="Retired">Retired</option>
+                            <option value="Homemaker">Homemaker</option>
+                            <option value="Part-time">Part-time</option>
+                    </select>
+                    <select name="education">
+                        <option value="">Educational Attainment</option>
+                        <option value="Elementary">Elementary</option>
+                            <option value="High school">High school</option>
+                            <option value="Senior high school">Senior high school</option>
+                            <option value="College / Undergraduate">College / Undergraduate</option>
+                            <option value="College Graduate">College Graduate</option>
+                            <option value="No Formal Education">No Formal Education</option>
+                            <option value="Vocational / Technical">Vocational / Technical</option>
+                    </select>
+                    <select name="res_type">
+                        <option value="">Resident type</option>
+                        <option value="Own house">Own house</option>
+                        <option value="Rental">Rental</option>
+                    </select>
+                    <select name="street">
+                        <option value="">Street</option>
+                        <option value="Del Pilar St.">Del Pilar St.</option>
+                            <option value="National Road">National Road</option>
+                            <option value="Rizal St.">Rizal St.</option>
+                            <option value="P. Viana St.">P. Viana St.</option>
+                            <option value="San Jose St.">San Jose St.</option>
+                            <option value="Mercene St.">Mercene St.</option>
+                    </select>
+                    <select name="toilet">
+                        <option value="">Toilet type</option>
+                        <option value="Water Sealed">Water Sealed</option>
+                        <option value="Open pit">Open pit</option>
+                    </select>
+                    <select name="water">
+                        <option value="">Water source</option>
+                        <option value="Community Piped">Community Piped</option>
+                        <option value="Well">Well</option>
+                        <option value="Spring">Spring</option>
+                    </select>
+                    <select name="salt">
+                        <option value="">Iodized salt</option>
+                        <option value="User">User</option>
+                        <option value="Non-user">Non-user</option>
+                    </select>
+                    <select name="rice">
+                        <option value="">Iron fortified rice</option>
+                        <option value="User">User</option>
+                        <option value="Non-user">Non-user</option>
+                    </select>
+                </div>
+                <div class="filter-buttons">
+                    <button type="submit" class="nav-btn" style="background: var(--nav-green);">Apply Filters</button>
+                    <a href="master_list.html" class="nav-btn" style="background:#6c757d; text-decoration:none; display: inline-block;">Clear All</a>
+                </div>
+            </form>
+
+            <div class="result-bar">
+                <div class="result-count" id="ek-result-count"></div>
+                <div class="export-buttons">
+                    <button type="button" class="btn-export excel" id="ek-export-excel" title="Export the residents currently shown to Excel"><i class="fas fa-file-excel"></i> Export to Excel</button>
+                    <button type="button" class="btn-export print" id="ek-print" title="Print the residents currently shown"><i class="fas fa-print"></i> Print</button>
+                </div>
+            </div>
+
+            <div style="margin-top: 12px;">
+                <table class="resident-table" id="masterTable">
+                    <thead>
+                        <tr>
+                            <th>No.</th>
+                            <th>FULL NAME</th>
+                            <th>AGE / SEX</th>
+                            <th>STATUS</th>
+                            <th>ACTION</th>
+                        </tr>
+                    </thead>
+                    <tbody id="ek-rows"></tbody>
+                </table>
+            </div>
+        </div>
+    </main>
+
+    <script>
+    // Lowercase and drop spaces / punctuation so "highschool", "high school"
+    // and "High-School" all match the stored "High school".
+    function normalizeSearch(v) {
+        return String(v ?? '').toLowerCase().replace(/[^a-z0-9]+/g, '');
+    }
+    const eq = function (a, b) { return a !== null && a !== undefined && String(a).toLowerCase() === String(b).toLowerCase(); };
+
+    let ALL_ROWS = [];        // every active resident row (after the archive check)
+    let VISIBLE_ROWS = [];    // rows currently shown (filters + search) -> used by Export / Print
+
+    // Reads age and sex out of the search text; everything else is matched as text.
+    //   25 | age 25 | 25 yrs | 25 years old  -> exact age
+    //   20-30 | 20 to 30                     -> age range
+    //   60+ | >60 | >=60 | above/over 60     -> minimum age
+    //   <18 | <=18 | below/under 18          -> maximum age
+    //   male | female | lalaki | babae       -> exact sex (so "male" does not match "female")
+    function parseSearch(raw) {
+        let s = ' ' + String(raw || '').toLowerCase() + ' ';
+        const ages = [];
+        const take = function (re, fn) { s = s.replace(re, function () { fn.apply(null, arguments); return ' '; }); };
+        take(/(?<!\d)(\d{1,3})\s*(?:-|–|to)\s*(\d{1,3})(?!\d)\s*(?:yrs?|years?(?:\s*old)?|y\/?o)?/g, function (m, a, b) {
+            const lo = Math.min(+a, +b), hi = Math.max(+a, +b); ages.push(function (x) { return x >= lo && x <= hi; });
+        });
+        take(/(>=|<=|>|<)\s*(\d{1,3})(?!\d)/g, function (m, op, n) {
+            n = +n;
+            ages.push(op === '>=' ? function (x) { return x >= n; } : op === '<=' ? function (x) { return x <= n; }
+                     : op === '>' ? function (x) { return x > n; } : function (x) { return x < n; });
+        });
+        take(/\b(above|over|older than)\s+(\d{1,3})\b/g, function (m, w, n) { n = +n; ages.push(function (x) { return x > n; }); });
+        take(/\b(below|under|younger than)\s+(\d{1,3})\b/g, function (m, w, n) { n = +n; ages.push(function (x) { return x < n; }); });
+        take(/(?<!\d)(\d{1,3})\s*\+/g, function (m, n) { n = +n; ages.push(function (x) { return x >= n; }); });
+        take(/\b(?:age|edad)\s*:?\s*(\d{1,3})\b/g, function (m, n) { n = +n; ages.push(function (x) { return x === n; }); });
+        take(/\b(\d{1,3})\s*(?:yrs?|years?(?:\s*old)?|y\/?o|taon)\b/g, function (m, n) { n = +n; ages.push(function (x) { return x === n; }); });
+        take(/(^|\s)(\d{1,3})(?=\s)/g, function (m, sp, n) { n = +n; ages.push(function (x) { return x === n; }); });
+
+        let sex = '';
+        take(/\b(female|females|women|woman|babae)\b/g, function () { sex = 'Female'; });
+        take(/\b(male|males|men|man|lalaki)\b/g, function () { sex = sex ? 'BOTH' : 'Male'; });
+        if (sex === 'BOTH') sex = '';
+
+        const rest = s.trim();
+        return {
+            ages: ages, sex: sex,
+            whole: normalizeSearch(rest),
+            terms: rest.split(/\s+/).map(normalizeSearch).filter(Boolean)
+        };
+    }
+
+    function readFilters() {
+        const form = document.getElementById('ek-filter-form');
+        const f = {};
+        Array.from(form.elements).forEach(function (el) { if (el.name) f[el.name] = String(el.value || '').trim(); });
+        return f;
+    }
+
+    function passesFilters(row, f) {
+        const r = row.r, a = row.a, h = row.h, age = row.age;
+        if (f.age_group == 'Infants' && !(age <= 1)) return false;
+        if (f.age_group == 'Youth' && !(age >= 15 && age <= 30)) return false;
+        if (f.age_group == 'Seniors' && !(age >= 60)) return false;
+        if (f.sex && !eq(r.sex, f.sex)) return false;
+        if (f.age_min !== '' && f.age_min !== undefined && age < Number(f.age_min)) return false;
+        if (f.age_max !== '' && f.age_max !== undefined && age > Number(f.age_max)) return false;
+        if (f.pwd && !eq(r.is_pwd || 'No', f.pwd)) return false;
+        if (f.civil_status && !eq(r.civil_status, f.civil_status)) return false;
+        if (f.occupation && !eq(r.employment_status, f.occupation)) return false;
+        if (f.education && !eq(r.educational_attainment, f.education)) return false;
+        if (f.res_type && !eq(a.residence_type, f.res_type == 'Rental' ? 'Boarding House' : 'Own House')) return false;
+        if (f.street && !eq(a.street, f.street)) return false;
+        if (f.toilet && !eq(h.toilet_type, f.toilet)) return false;
+        if (f.water && !eq(h.water_source, f.water)) return false;
+        if (f.salt && !eq(h.iodized_salt, f.salt == 'User' ? 'Yes' : 'No')) return false;
+        if (f.rice && !eq(h.iron_fortified_rice, f.rice == 'User' ? 'Yes' : 'No')) return false;
+        return true;
+    }
+
+    function passesSearch(row, q) {
+        if (q.sex && !eq(row.r.sex, q.sex)) return false;
+        if (q.ages.length && !q.ages.every(function (t) { return t(row.age); })) return false;
+        if (!q.whole) return true;
+        // match the whole phrase, or every word on its own (in any field)
+        return row.search.includes(q.whole) || q.terms.every(function (t) { return row.search.includes(t); });
+    }
+
+    function render() {
+        const f = readFilters();
+        document.querySelectorAll('#ek-filter-form select, #ek-filter-form input').forEach(function (el) {
+            el.classList.toggle('is-set', String(el.value || '') !== '');
+        });
+        const q = parseSearch(document.getElementById('liveSearch').value);
+        VISIBLE_ROWS = ALL_ROWS.filter(function (row) { return passesFilters(row, f) && passesSearch(row, q); });
+
+        const tbody = document.getElementById('ek-rows');
+        tbody.innerHTML = VISIBLE_ROWS.map(function (row, idx) {
+            const r = row.r;
+            return '<tr class="resident-row">'
+                + '<td class="index-cell">' + (idx + 1) + '</td>'
+                + '<td class="name-cell"><strong>' + EK.esc(r.first_name + ' ' + r.last_name) + '</strong><br><small>' + EK.esc(r.contact_no) + '</small></td>'
+                + '<td>' + row.age + ' yrs / ' + EK.esc(r.sex) + '</td>'
+                + '<td><span class="status-text">' + EK.esc(String(r.civil_status).toUpperCase()) + '</span></td>'
+                + '<td class="actions">'
+                + '<a href="view_resident.html?id=' + r.id + '&from=master_list.html"><i class="fas fa-eye blue-icon"></i></a> '
+                + '<button onclick="archiveResident(' + r.id + ', ' + EK.esc(JSON.stringify(String(r.first_name))) + ', ' + EK.esc(JSON.stringify(String(r.last_name))) + ')" style="border:none; background:none; cursor:pointer; padding: 0 5px;">'
+                + '<i class="fas fa-archive" style="color: #6c757d;"></i></button>'
+                + '</td></tr>';
+        }).join('');
+        if (!VISIBLE_ROWS.length) {
+            tbody.innerHTML = '<tr><td colspan="5" style="text-align:center; padding: 20px; color: #888;">No residents match your search or filters.</td></tr>';
+        }
+        document.getElementById('ek-result-count').innerHTML = 'Showing <strong>' + VISIBLE_ROWS.length + '</strong> of <strong>' + ALL_ROWS.length + '</strong> residents';
+        document.getElementById('ek-export-excel').disabled = !VISIBLE_ROWS.length;
+        document.getElementById('ek-print').disabled = !VISIBLE_ROWS.length;
+
+        // keep the filters in the address bar (so the page can be bookmarked / refreshed)
+        const params = new URLSearchParams();
+        Object.keys(f).forEach(function (k) { if (f[k]) params.set(k, f[k]); });
+        history.replaceState(null, '', 'master_list.html' + (params.toString() ? '?' + params : ''));
+    }
+
+    // ---------- Export / Print (only the residents currently shown) ----------
+    const EXPORT_COLUMNS = [
+        ['No.', function (row, i) { return i + 1; }],
+        ['Last Name', function (row) { return row.r.last_name; }],
+        ['First Name', function (row) { return row.r.first_name; }],
+        ['Middle Name', function (row) { return row.r.middle_name; }],
+        ['Age', function (row) { return row.age; }],
+        ['Sex', function (row) { return row.r.sex; }],
+        ['Date of Birth', function (row) { return row.r.dob ? EK.phpDate('m/d/Y', row.r.dob) : ''; }],
+        ['Civil Status', function (row) { return row.r.civil_status; }],
+        ['Contact No.', function (row) { return row.r.contact_no; }],
+        ['Religion', function (row) { return row.r.religion; }],
+        ['Employment', function (row) { return row.r.employment_status; }],
+        ['Educational Attainment', function (row) { return row.r.educational_attainment; }],
+        ['PWD', function (row) { return row.r.is_pwd || 'No'; }],
+        ['Type of Disability', function (row) { return eq(row.r.is_pwd, 'Yes') ? (row.r.pwd_details || '') : ''; }],
+        ['Street', function (row) { return row.a.street; }],
+        ['Barangay', function (row) { return row.a.barangay; }],
+        ['Municipality', function (row) { return row.a.municipality; }],
+        ['Province', function (row) { return row.a.province; }],
+        ['Residence Type', function (row) { return row.a.residence_type; }],
+        ['Toilet Type', function (row) { return row.h.toilet_type; }],
+        ['Water Source', function (row) { return row.h.water_source; }],
+        ['Iodized Salt', function (row) { return row.h.iodized_salt; }],
+        ['Iron Fortified Rice', function (row) { return row.h.iron_fortified_rice; }]
+    ];
+    function exportMatrix() {
+        return [EXPORT_COLUMNS.map(function (c) { return c[0]; })].concat(VISIBLE_ROWS.map(function (row, i) {
+            return EXPORT_COLUMNS.map(function (c) { const v = c[1](row, i); return v === null || v === undefined ? '' : v; });
+        }));
+    }
+    function describeFilters() {
+        const parts = [];
+        document.querySelectorAll('#ek-filter-form select').forEach(function (sel) {
+            if (sel.value) parts.push(sel.options[0].text + ': ' + sel.options[sel.selectedIndex].text);
+        });
+        const f = readFilters();
+        if (f.age_min || f.age_max) parts.push('Age: ' + (f.age_min || '0') + ' to ' + (f.age_max || 'any'));
+        const s = document.getElementById('liveSearch').value.trim();
+        if (s) parts.push('Search: "' + s + '"');
+        return parts.length ? parts.join(' | ') : 'All residents';
+    }
+    function stamp() {
+        const d = new Date(), p = function (n) { return String(n).padStart(2, '0'); };
+        return d.getFullYear() + '-' + p(d.getMonth() + 1) + '-' + p(d.getDate()) + '_' + p(d.getHours()) + p(d.getMinutes());
+    }
+
+    document.getElementById('ek-export-excel').addEventListener('click', function () {
+        if (!VISIBLE_ROWS.length) return;
+        const data = exportMatrix();
+        const fileBase = 'Master_List_' + stamp();
+        if (window.XLSX) {
+            const ws = XLSX.utils.aoa_to_sheet([['E-Kabarangay Master List'], [describeFilters()], ['Exported: ' + new Date().toLocaleString()], []].concat(data));
+            ws['!cols'] = data[0].map(function (h, i) {
+                const w = Math.max.apply(null, data.map(function (r) { return String(r[i]).length; }));
+                return { wch: Math.min(Math.max(w + 2, 6), 40) };
+            });
+            const wb = XLSX.utils.book_new();
+            XLSX.utils.book_append_sheet(wb, ws, 'Master List');
+            XLSX.writeFile(wb, fileBase + '.xlsx');
+        } else {
+            // fallback: CSV with a UTF-8 BOM so Excel opens it correctly
+            const csv = data.map(function (r) {
+                return r.map(function (v) { v = String(v); return /[",\n]/.test(v) ? '"' + v.replace(/"/g, '""') + '"' : v; }).join(',');
+            }).join('\r\n');
+            const blob = new Blob(['﻿' + csv], { type: 'text/csv;charset=utf-8' });
+            const a = document.createElement('a');
+            a.href = URL.createObjectURL(blob);
+            a.download = fileBase + '.csv';
+            document.body.appendChild(a); a.click(); a.remove();
+            setTimeout(function () { URL.revokeObjectURL(a.href); }, 1000);
+        }
+    });
+
+    document.getElementById('ek-print').addEventListener('click', function () {
+        if (!VISIBLE_ROWS.length) return;
+        const cols = ['No.', 'Last Name', 'First Name', 'Middle Name', 'Age', 'Sex', 'Civil Status', 'Contact No.', 'Educational Attainment', 'Employment', 'PWD', 'Street', 'Residence Type'];
+        const idx = cols.map(function (c) { return EXPORT_COLUMNS.findIndex(function (x) { return x[0] === c; }); });
+        const data = exportMatrix();
+        const w = window.open('', '_blank');
+        if (!w) return alert('Please allow pop-ups to print the list.');
+        w.document.write('<!DOCTYPE html><html><head><meta charset="UTF-8"><title>Master List</title><style>'
+            + 'body{font-family:Segoe UI,Arial,sans-serif;margin:24px;color:#222}h1{font-size:18px;margin:0 0 4px;color:#1545a2}'
+            + 'p{margin:0 0 12px;font-size:12px;color:#555}table{width:100%;border-collapse:collapse;font-size:11px}'
+            + 'th,td{border:1px solid #ccc;padding:5px 6px;text-align:left}th{background:#eef3ff}tr:nth-child(even) td{background:#fafafa}'
+            + '@page{size:landscape;margin:12mm}</style></head><body>'
+            + '<h1>E-Kabarangay Master List</h1><p>' + EK.esc(describeFilters()) + ' &middot; ' + VISIBLE_ROWS.length + ' resident(s) &middot; Printed ' + EK.esc(new Date().toLocaleString()) + '</p>'
+            + '<table><thead><tr>' + cols.map(function (c) { return '<th>' + EK.esc(c) + '</th>'; }).join('') + '</tr></thead><tbody>'
+            + data.slice(1).map(function (r) { return '<tr>' + idx.map(function (i) { return '<td>' + EK.esc(r[i]) + '</td>'; }).join('') + '</tr>'; }).join('')
+            + '</tbody></table></body></html>');
+        w.document.close();
+        w.focus();
+        setTimeout(function () { w.print(); }, 300);
+    });
+
+    async function archiveResident(id, fname, lname) {
+        if(await EKDialog.confirm(`Move ${fname} ${lname} to archive?`)) {
+            EK.rpc('admin_archive_resident', { p_id: id, p_fname: fname, p_lname: lname })
+            .then(() => ({ status: 'success' }), (e) => ({ status: 'error', message: e.message }))
+            .then(data => { if(data.status === 'success') location.reload(); });
+        }
+    }
+
+    // Port of the query at the top of master_list.php
+    EK.run(async function () {
+        await EK.requireAdmin();
+        await EK.adminNavBadge();
+
+        // keep the selected filters in the form (was the 'selected' attributes)
+        const q = new URLSearchParams(location.search);
+        const form = document.getElementById('ek-filter-form');
+        Array.from(form.elements).forEach(function (el) {
+            if (!el.name || !q.get(el.name)) return;
+            if (el.tagName === 'SELECT') Array.from(el.options).forEach(function (o) { if (o.value === q.get(el.name)) o.selected = true; });
+            else el.value = q.get(el.name);
+        });
+
+        const [resQ, arcQ] = await Promise.all([
+            EK.sb.from('residents').select('*, address(*), household_info(*)').eq('status', 'Approved').order('last_name', { ascending: true }),
+            EK.sb.from('archived_residents').select('resident_id')
+        ]);
+        if (resQ.error) throw resQ.error;
+        const archived = new Set((arcQ.data || []).map(function (a) { return a.resident_id; }));
+
+        // LEFT JOIN address (current) + LEFT JOIN household_info
+        resQ.data.forEach(function (r) {
+            if (archived.has(r.id)) return;
+            const curs = (r.address || []).filter(function (a) { return eq(a.address_type, 'current'); });
+            const hhs = r.household_info || [];
+            (curs.length ? curs : [null]).forEach(function (a) {
+                (hhs.length ? hhs : [null]).forEach(function (h) {
+                    a = a || {}; h = h || {};
+                    const isPwd = eq(r.is_pwd, 'Yes');
+                    // text fields the search bar looks at, each normalized on its own ("|" keeps fields apart).
+                    // Age and sex are matched exactly by parseSearch(), not as text.
+                    const fields = [
+                        r.first_name, r.middle_name, r.last_name,
+                        r.first_name + ' ' + r.last_name, r.first_name + ' ' + (r.middle_name || '') + ' ' + r.last_name,
+                        r.contact_no, r.civil_status, r.employment_status,
+                        r.educational_attainment, r.religion, r.place_of_birth,
+                        a.street, a.barangay, a.municipality, a.province, a.residence_type,
+                        eq(a.residence_type, 'Boarding House') ? 'Rental' : '',
+                        h.toilet_type, h.water_source,
+                        isPwd ? 'PWD' : '', isPwd ? 'Person with Disability' : '', isPwd ? r.pwd_details : ''
+                    ];
+                    ALL_ROWS.push({ r: r, a: a, h: h, age: EK.age(r.dob),
+                                    search: fields.map(normalizeSearch).filter(Boolean).join('|') });
+                });
+            });
+        });
+
+        // filters apply instantly; "Apply Filters" still works
+        form.addEventListener('change', render);
+        form.addEventListener('input', render);
+        form.addEventListener('submit', function (e) { e.preventDefault(); render(); });
+        document.getElementById('liveSearch').addEventListener('input', render);
+        render();
+    });
+    </script>
+    <script src="js/admin-ai-widget.js"></script>
+    <script src="js/admin-backup.js"></script>
+</body>
+</html>

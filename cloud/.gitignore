@@ -1,0 +1,11 @@
+node_modules/
+.vercel/
+.env
+.env.local
+
+.vercel
+.env*
+
+# Resident personal data and local CLI state: never commit
+supabase/data.sql
+supabase/.temp/

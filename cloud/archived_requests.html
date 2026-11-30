@@ -1,0 +1,93 @@
+<!DOCTYPE html>
+<html lang="en" class="ek-loading">
+<head>
+    <style>html.ek-loading body{visibility:hidden}</style>
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+    <script src="/api/config"></script>
+    <script src="js/ek.js"></script>
+    <script src="js/ek-dialog.js"></script>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Archived Requests | E-Kabarangay</title>
+    <link rel="stylesheet" href="dashboard-style.css">
+    <link rel="stylesheet" href="requests-style.css">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css">
+    <link rel="stylesheet" href="responsive.css">
+</head>
+<body>
+    <header class="dashboard-header">
+        <div class="user-welcome">
+            <div class="profile-img-container">
+                <img data-ek="avatar" alt="Profile">
+            </div>
+            <div class="welcome-text">
+                <p>Archived History</p>
+                <h1 data-ek="fullname"></h1>
+            </div>
+        </div>
+        <div class="header-actions">
+            <a href="requests.html" class="btn-request" style="background:#fff; color:#000; text-decoration:none;">Back to Active Requests</a>
+        </div>
+    </header>
+
+    <div class="requests-container">
+        <section class="request-section">
+            <div class="section-header">
+                <h2><i class="fas fa-box-archive"></i> Archive History</h2>
+            </div>
+            <div class="table-card">
+                <table>
+                    <thead>
+                        <tr>
+                            <th>No.</th>
+                            <th>Document</th>
+                            <th>Purpose</th>
+                            <th>Status</th>
+                            <th>Date Requested</th>
+                            <th>Action</th>
+                        </tr>
+                    </thead>
+                    <tbody id="ek-rows"></tbody>
+                </table>
+            </div>
+        </section>
+    </div>
+    <script>
+        // Port of archived_requests.php
+        EK.run(async function () {
+            const account = await EK.requireLogin();
+            const resident = await EK.residentHeader(account, 'id, first_name, last_name, id_picture');
+            const residentId = resident.id;
+
+            const { data: archivedRequests, error } = await EK.sb.from('archived_requests').select('*')
+                .eq('resident_id', residentId).order('archived_at', { ascending: false });
+            if (error) throw error;
+
+            const tbody = document.getElementById('ek-rows');
+            if (!archivedRequests.length) {
+                tbody.innerHTML = '<tr><td colspan="6" style="text-align:center;">No archived records found.</td></tr>';
+                return;
+            }
+            tbody.innerHTML = archivedRequests.map(function (arc, idx) {
+                return '<tr>'
+                    + '<td>' + (idx + 1) + '</td>'
+                    + '<td><strong>' + EK.esc(arc.document_type) + '</strong></td>'
+                    + '<td>' + EK.esc(arc.purpose) + '</td>'
+                    + '<td><span class="status-badge status-' + EK.esc(String(arc.status ?? '').toLowerCase()) + '">' + EK.esc(arc.status ?? '') + '</span></td>'
+                    + '<td>' + EK.phpDate('M d, Y', arc.date_requested) + '</td>'
+                    + '<td><form method="POST" style="display:inline;" data-delete-id="' + arc.id + '">'
+                    + '<button type="submit" class="btn-delete" onclick="return EKDialog.confirmClick(event, \'Permanently delete this record?\')">Delete Permanently</button>'
+                    + '</form></td>'
+                    + '</tr>';
+            }).join('');
+            tbody.querySelectorAll('form[data-delete-id]').forEach(function (form) {
+                form.addEventListener('submit', async function (e) {
+                    e.preventDefault();
+                    await EK.sb.from('archived_requests').delete().eq('id', Number(form.dataset.deleteId)).eq('resident_id', residentId);
+                    window.location.href = 'archived_requests.html?deleted=1';
+                });
+            });
+        });
+    </script>
+</body>
+</html>

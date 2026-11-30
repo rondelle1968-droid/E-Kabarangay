@@ -1,0 +1,440 @@
+<!DOCTYPE html>
+<html lang="en" class="ek-loading">
+<head>
+    <style>html.ek-loading body{visibility:hidden}</style>
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+    <script src="/api/config"></script>
+    <script src="js/ek.js"></script>
+    <script src="js/ek-dialog.js"></script>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Resident Dashboard | E-Kabarangay</title>
+    <link rel="stylesheet" href="dashboard-style.css">
+    <link rel="stylesheet" href="resident-ui.css">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css">
+    <style>
+        .toast-notification {
+            position: fixed;
+            top: 20px;
+            right: 20px;
+            background-color: #28a745;
+            color: white;
+            padding: 15px 25px;
+            border-radius: 8px;
+            box-shadow: 0 4px 12px rgba(0,0,0,0.2);
+            font-weight: bold;
+            z-index: 9999;
+            opacity: 1;
+            transition: opacity 0.5s ease;
+            pointer-events: none;
+        }
+        .toast-notification.hide { opacity: 0; }
+        
+
+        .comment-actions { gap: 8px; display: flex; margin-top: 5px; }
+        .action-btn { background: none; border: none; font-size: 0.75rem; color: #0056b3; cursor: pointer; padding: 0; }
+        .action-btn.delete { color: #cc0000; }
+        .sender-tag { font-size: 0.65rem; background: #e4e6eb; padding: 2px 6px; border-radius: 4px; margin-left: 5px; color: #65676b; vertical-align: middle; }
+        
+
+        .banner-nav .nav-item.active {
+            background-color: rgba(0, 0, 0, 0.3) !important;
+            border-bottom: 3px solid white;
+            font-weight: bold;
+        }
+    </style>
+    <link rel="stylesheet" href="responsive.css">
+</head>
+<body class="ekr ekr-dashboard">
+    <header class="dashboard-header">
+        <div class="user-welcome">
+            <div class="profile-img-container">
+                <a href="profile.html" class="avatar-link" title="View Profile" aria-label="View Profile"><img data-ek="avatar" alt="Profile"></a>
+                <a href="profile.html" class="edit-icon" title="Update Profile">✎</a>
+            </div>
+            <div class="welcome-text">
+                <p>Welcome back,</p>
+                <h1 data-ek="fullname"></h1>
+            </div>
+        </div>
+        
+        <div class="header-actions">
+            <a href="requests.html" class="btn-request" style="text-decoration: none;">Request</a>
+            <a href="notifications.html" class="notification-bell" style="text-decoration: none; color: white;">
+                <span class="bell-icon">🔔</span>
+                <span data-ek="unread-badge"></span>
+            </a>
+            <div class="ph-time">
+                <p>Philippine Standard Time:</p>
+                <span id="current-time"></span>
+            </div>
+        </div>
+    </header>
+
+    <template id="ek-toast-tpl">
+        <div id="updateToast" class="toast-notification"></div>
+    </template>
+
+    <section class="banner-section">
+        <div class="banner-content">
+            <div class="banner-text">
+                <h1>BARANGAY ONLINE SERVICES</h1>
+                <p>Your Barangay's digital partner!</p>
+            </div>
+            <img src="BHPS logo.png" alt="Logo" class="banner-logo">
+        </div>
+        <nav class="banner-nav">
+            <a href="dashboard.html" class="nav-item active">Dashboard</a>
+            <a href="ordinance.html" class="nav-item ">Ordinances</a>
+            <a href="barangay_hotline.html" class="nav-item ">Barangay Hotline</a>
+            <a href="about.html" class="nav-item ">About Us</a>
+        </nav>
+    </section>
+
+    <main class="dashboard-container">
+        <div class="info-column">
+            <div class="info-card">
+                <h2 class="card-title blue-border">PERSONAL INFORMATION</h2>
+                <div class="info-grid">
+                    <div class="info-item"><label>First Name</label><p data-f="first_name"></p></div>
+                    <div class="info-item"><label>Sex</label><p data-f="sex"></p></div>
+                    <div class="info-item"><label>Middle Name</label><p data-f="middle_name"></p></div>
+                    <div class="info-item"><label>Age</label><p data-f="age"></p></div>
+                    <div class="info-item"><label>Last Name</label><p data-f="last_name"></p></div>
+                    <div class="info-item"><label>Date of Birth</label><p data-f="dob_fmt"></p></div>
+                    <div class="info-item"><label>Civil Status</label><p data-f="civil_status"></p></div>
+                    <div class="info-item"><label>Place of Birth</label><p data-f="place_of_birth"></p></div>
+                    <div class="info-item"><label>Employment</label><p data-f="employment_status"></p></div>
+                    <div class="info-item"><label>Religion</label><p data-f="religion"></p></div>
+                    <div class="info-item"><label>Contact</label><p class="highlight" data-f="contact_no"></p></div>
+                    <div class="info-item"><label>Email</label><p class="highlight" data-f="email"></p></div>
+                    <div class="info-item"><label>PWD</label><p data-f="is_pwd" data-default="No"></p></div>
+                    <template id="ek-pwd-tpl">
+                    <div class="info-item"><label>Type of Disability</label><p data-f="pwd_details" data-default="Not specified"></p></div>
+                    </template>
+                </div>
+            </div>
+
+            <template id="ek-female-tpl">
+            <div class="info-card">
+                <h2 class="card-title red-border">MATERNAL HEALTH STATUS</h2>
+                <div class="info-grid">
+                    <div class="info-item"><label>Family Planning</label><p data-f="family_planning" data-default="Not specified"></p></div>
+                    <div class="info-item"><label>Pregnancy Status</label><p data-f="pregnancy_status" data-default="Not specified"></p></div>
+                    <template id="ek-bf-tpl">
+                    <div class="info-item"><label>Breastfeeding Type</label><p data-f="breastfeeding_type" data-default="Not specified"></p></div>
+                    </template>
+                </div>
+            </div>
+            </template>
+
+            <div class="info-card">
+                <h2 class="card-title blue-border">ADDRESS</h2>
+                <div class="address-section">
+                    <label>Current Address</label>
+                    <p data-f="current_address"></p>
+                    <p class="residence-type highlighted-type" data-f="current_residence_type"></p>
+                    <label style="margin-top:15px; display:block;">Permanent Address</label>
+                    <p data-f="permanent_address"></p>
+                </div>
+            </div>
+
+            <div class="info-card">
+                <h2 class="card-title yellow-border">HOUSEHOLD INFORMATION</h2>
+                <div class="list-info">
+                    <div class="list-row"><span>Toilet Type</span><strong data-f="toilet_type"></strong></div>
+                    <div class="list-row"><span>Water Source</span><strong data-f="water_source"></strong></div>
+                    <div class="list-row"><span>Using Iodized Salt</span><strong data-f="iodized_salt"></strong></div>
+                    <div class="list-row"><span>Using Iron Fortified Rice</span><strong data-f="iron_fortified_rice"></strong></div>
+                </div>
+            </div>
+        </div>
+
+        <div class="announcements-column">
+            <h2 class="card-title">ANNOUNCEMENTS</h2>
+            <div class="announcement-list" id="ek-announcement-list"></div>
+        </div>
+    </main>
+
+    <div id="detailModal" class="modal">
+        <div class="modal-content fb-layout">
+            <span class="close" onclick="closeDetailModal()">&times;</span>
+            <div class="fb-left">
+                <div id="detailMedia"></div>
+            </div>
+            <div class="fb-right-unified">
+                <div class="scrollable-content">
+                    <div class="fb-header-section">
+                        <div class="post-date" id="detailTime"></div>
+                        <div class="expandable-container">
+                            <h2 id="detailTitle" class="title-text" style="color: var(--text-blue); margin: 10px 0;"></h2>
+                            <button id="seeMoreTitle" class="see-more-link" onclick="toggleText('detailTitle', 'seeMoreTitle', 40)">See More</button>
+                        </div>
+                        <div class="expandable-container">
+                            <p id="detailDesc" class="desc-text" style="white-space: pre-wrap; font-size: 0.95rem;"></p>
+                            <button id="seeMoreDesc" class="see-more-link" onclick="toggleText('detailDesc', 'seeMoreDesc', 150)">See More</button>
+                        </div>
+                    </div>
+                    <div class="comments-section">
+                        <h3 class="comments-count">Comments</h3>
+                        <div id="commentsList"></div>
+                    </div>
+                </div>
+                <div class="comment-input-area">
+                    <div id="replyIndicator" style="display:none; padding: 5px 15px; background: #f0f2f5; font-size: 0.85rem;">
+                        Replying to <span id="replyingToName"></span>
+                        <button onclick="cancelReply()" style="border:none; background:none; color:red; cursor:pointer; margin-left:10px;">Cancel</button>
+                    </div>
+                    <form id="commentForm" class="comment-box">
+                        <input type="hidden" name="submit_comment" value="1">
+                        <input type="hidden" name="announcement_id" id="commentAnnId">
+                        <input type="hidden" name="parent_id" id="commentParentId">
+                        <textarea name="comment_text" id="commentText" placeholder="Write a comment..." required></textarea>
+                        <button type="submit" class="btn-send-icon"><i class="fas fa-paper-plane"></i></button>
+                    </form>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        let currentUserId = 0; // set after login (was $_SESSION['account_id'])
+
+        function updateTime() {
+            const now = new Date();
+            document.getElementById('current-time').innerText = now.toLocaleString('en-US', { 
+                timeZone: 'Asia/Manila',
+                weekday: 'long', year: 'numeric', month: 'long', day: 'numeric',
+                hour: '2-digit', minute: '2-digit', second: '2-digit'
+            });
+        }
+        setInterval(updateTime, 1000);
+        updateTime();
+
+        function viewDetails(ann, comments) {
+            document.getElementById('detailTitle').classList.remove('expanded');
+            document.getElementById('detailDesc').classList.remove('expanded');
+            
+            document.getElementById('detailTitle').innerText = ann.title;
+            document.getElementById('detailDesc').innerText = ann.description;
+            document.getElementById('detailTime').innerText = 'Posted on: ' + new Date(ann.created_at).toLocaleString();
+            document.getElementById('commentAnnId').value = ann.announcement_id;
+
+            const mediaDiv = document.getElementById('detailMedia');
+            mediaDiv.innerHTML = '';
+            if (ann.media_file) {
+                if (ann.media_file.match(/\.(mp4|webm)$/i)) {
+                    mediaDiv.innerHTML = `<video src="${ann.media_file}" controls style="max-width:100%; max-height:100%;"></video>`;
+                } else {
+                    mediaDiv.innerHTML = `<img src="${ann.media_file}" style="max-width:100%; max-height:100%;">`;
+                }
+            }
+            renderComments(comments);
+            document.getElementById('detailModal').style.display = 'flex';
+            
+            checkTextLength('detailTitle', 'seeMoreTitle', 40);
+            checkTextLength('detailDesc', 'seeMoreDesc', 150);
+        }
+
+        function renderComments(comments) {
+            const list = document.getElementById('commentsList');
+            list.innerHTML = '';
+            if (comments.length === 0) {
+                list.innerHTML = '<p class="no-comments">No comments yet.</p>';
+                return;
+            }
+
+            const parents = comments.filter(c => !c.parent_id);
+            const children = comments.filter(c => c.parent_id);
+
+            parents.forEach(p => {
+                list.innerHTML += createCommentHTML(p);
+                const rContainer = document.createElement('div');
+                rContainer.className = 'replies-container';
+                rContainer.id = `replies-${p.id}`;
+                rContainer.style = "margin-left:35px; border-left: 2px solid #ddd; padding-left:10px;";
+                list.appendChild(rContainer);
+                children.filter(c => c.parent_id == p.id).forEach(c => {
+                    rContainer.innerHTML += createCommentHTML(c, true);
+                });
+            });
+        }
+
+        function createCommentHTML(c, isReply = false) {
+            const isOwner = (parseInt(c.account_id) === currentUserId);
+            const actions = isOwner ? `
+                <div class="comment-actions">
+                    <button onclick="startEditComment(${c.id}, ${EK.esc(JSON.stringify(c.comment_text))})" class="action-btn">Edit</button>
+                    <button onclick="deleteComment(${c.id})" class="action-btn delete">Delete</button>
+                </div>
+            ` : '';
+
+            return `
+                <div class="comment-item" id="comment-${c.id}" style="margin-bottom:12px;">
+                    <div style="background:#f0f2f5; padding:8px 12px; border-radius:15px; display:inline-block; max-width:90%;">
+                        <strong style="font-size:0.85rem;">${EK.esc(c.username)} <span class="sender-tag">${EK.esc(c.sender_type)}</span></strong>
+                        <div id="text-${c.id}" style="font-size:0.9rem;">${EK.esc(c.comment_text)}</div>
+                    </div>
+                    <div style="font-size:0.75rem; color:#666; margin-top:2px; margin-left:10px;">
+                        ${new Date(c.created_at).toLocaleString()}
+                        ${!isReply ? `• <button style="border:none; background:none; font-weight:bold; color:#666; cursor:pointer;" onclick="replyTo(${c.id}, '${EK.esc(c.username)}')">Reply</button>` : ''}
+                    </div>
+                    ${actions}
+                </div>
+            `;
+        }
+
+        function replyTo(id, name) {
+            document.getElementById('commentParentId').value = id;
+            document.getElementById('replyIndicator').style.display = 'block';
+            document.getElementById('replyingToName').innerText = name;
+            document.getElementById('commentText').focus();
+        }
+
+        function cancelReply() {
+            document.getElementById('commentParentId').value = '';
+            document.getElementById('replyIndicator').style.display = 'none';
+        }
+
+        async function startEditComment(id, oldText) {
+            const newText = await EKDialog.prompt("Edit your comment:", oldText, { title: 'Edit comment' });
+            if (newText && newText !== oldText) {
+                const formData = new FormData();
+                formData.append('edit_comment', '1');
+                formData.append('comment_id', id);
+                formData.append('comment_text', newText);
+                EK.editComment(id, newText)
+                .then(() => { document.getElementById(`text-${id}`).innerText = newText; });
+            }
+        }
+
+        async function deleteComment(id) {
+            if (await EKDialog.confirm("Delete this comment?")) {
+                const formData = new FormData();
+                formData.append('delete_comment', '1');
+                formData.append('comment_id', id);
+                EK.rpc('delete_comment', { p_id: id })
+                .then(() => { 
+                    document.getElementById(`comment-${id}`).remove();
+                    const replies = document.getElementById(`replies-${id}`);
+                    if (replies) replies.remove();
+                });
+            }
+        }
+
+        function closeDetailModal() { document.getElementById('detailModal').style.display = 'none'; cancelReply(); }
+
+        document.getElementById('commentForm').onsubmit = function(e) {
+            e.preventDefault();
+            const formData = new FormData(this);
+            const parentId = document.getElementById('commentParentId').value;
+
+            EK.postComment(formData, 'Resident')
+            .then(data => {
+                const noComments = document.querySelector('.no-comments');
+                if (noComments) noComments.remove();
+                if (parentId) {
+                    document.getElementById(`replies-${parentId}`).innerHTML += createCommentHTML(data, true);
+                } else {
+                    document.getElementById('commentsList').innerHTML += createCommentHTML(data) + `<div class="replies-container" id=\"replies-${data.id}\" style=\"margin-left:35px; border-left: 2px solid #ddd; padding-left:10px;\"></div>`;
+                }
+                this.reset();
+                cancelReply();
+            });
+        };
+
+        function toggleText(id, btnId, limit) {
+            const textElement = document.getElementById(id);
+            const btn = document.getElementById(btnId);
+            const isExpanded = textElement.classList.toggle('expanded');
+            btn.innerText = isExpanded ? 'See Less' : 'See More';
+        }
+
+        function checkTextLength(id, btnId, limit) {
+            const text = document.getElementById(id).innerText;
+            const btn = document.getElementById(btnId);
+            if (text.length <= limit) {
+                btn.style.display = 'none';
+            } else {
+                btn.style.display = 'inline';
+                btn.innerText = 'See More';
+            }
+        }
+
+        window.onclick = function(event) { if (event.target == document.getElementById('detailModal')) closeDetailModal(); }
+    </script>
+    <script>
+        // Data loading (was the PHP block at the top of dashboard.php)
+        EK.run(async function () {
+            const account = await EK.requireLogin();
+            currentUserId = account.id;
+            const user = await EK.residentHeader(account, '*, accounts(username, email), address(*), household_info(*)');
+            const cur = EK.addr(user.address, 'current') || {};
+            const perm = EK.addr(user.address, 'permanent') || {};
+            const h = EK.hhInfo(user.household_info) || {};
+
+            // Toast after a profile update (was $_SESSION['update_success'])
+            const flashMsg = EK.flash('update_success');
+            const params = new URLSearchParams(location.search);
+            if (params.has('updated') && flashMsg) {
+                EK.showTemplate('ek-toast-tpl', true);
+                document.getElementById('updateToast').textContent = flashMsg;
+                setTimeout(function() {
+                    const toast = document.getElementById('updateToast');
+                    if (toast) {
+                        toast.classList.add('hide');
+                        setTimeout(function() { if (toast && toast.parentNode) toast.remove(); }, 500);
+                    }
+                }, 2000);
+            } else {
+                EK.showTemplate('ek-toast-tpl', false);
+            }
+
+            EK.showTemplate('ek-female-tpl', user.sex === 'Female');
+            EK.showTemplate('ek-bf-tpl', user.pregnancy_status === 'Delivered and Breastfeeding');
+            EK.showTemplate('ek-pwd-tpl', user.is_pwd === 'Yes');
+
+            const values = Object.assign({}, user, {
+                email: user.accounts ? user.accounts.email : '',
+                age: EK.age(user.dob),
+                dob_fmt: EK.phpDate('m/d/Y', user.dob),
+                current_address: [cur.street, cur.barangay, cur.municipality, cur.province].map(v => v ?? '').join(', '),
+                current_residence_type: cur.residence_type,
+                permanent_address: [perm.street, perm.barangay, perm.municipality, perm.province].map(v => v ?? '').join(', '),
+                toilet_type: h.toilet_type, water_source: h.water_source,
+                iodized_salt: h.iodized_salt, iron_fortified_rice: h.iron_fortified_rice
+            });
+            document.querySelectorAll('[data-f]').forEach(function (el) {
+                const v = values[el.dataset.f];
+                el.textContent = (v === null || v === undefined) ? (el.dataset.default || '') : v;
+            });
+
+            // Active announcements + comments
+            const { announcements, comments } = await EK.announcementsWithComments('Active');
+            const list = document.getElementById('ek-announcement-list');
+            if (!announcements.length) {
+                list.innerHTML = '<p style="text-align: center; color: #888; padding: 20px;">No active announcements.</p>';
+            }
+            announcements.forEach(function (a) {
+                const view = Object.assign({}, a, { media_file: a.media_file ? EK.uploadUrl(a.media_file) : a.media_file });
+                const card = document.createElement('div');
+                card.className = 'post-card';
+                let media = '';
+                if (a.media_file) {
+                    media = /\.(mp4|webm)$/i.test(a.media_file)
+                        ? '<video src="' + EK.esc(view.media_file) + '"></video>'
+                        : '<img src="' + EK.esc(view.media_file) + '" alt="Preview">';
+                    media = '<div class="post-media-preview">' + media + '</div>';
+                }
+                card.innerHTML = '<div class="post-header"><h3 class="post-title">' + EK.esc(a.title) + '</h3>'
+                    + '<span class="post-date">' + EK.phpDate('M d, Y', a.created_at) + '</span></div>'
+                    + '<p class="post-preview">' + EK.esc(String(a.description).slice(0, 100)) + '...</p>' + media;
+                const annComments = comments[a.announcement_id] || [];
+                card.onclick = function () { viewDetails(view, annComments); };
+                list.appendChild(card);
+            });
+        });
+    </script>
+    <script src="js/ai-widget.js"></script>
+</body>
+</html>

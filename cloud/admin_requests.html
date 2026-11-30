@@ -1,0 +1,186 @@
+<!DOCTYPE html>
+<html lang="en" class="ek-loading">
+<head>
+    <style>html.ek-loading body{visibility:hidden}</style>
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+    <script src="/api/config"></script>
+    <script src="js/ek.js"></script>
+    <script src="js/ek-dialog.js"></script>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Request Management | Admin</title>
+    <link rel="stylesheet" href="admin_portal-style.css">
+    <link rel="stylesheet" href="admin_request-style.css">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css">
+    <link rel="stylesheet" href="responsive.css">
+</head>
+<body>
+    <header class="admin-header">
+        <div class="logo-section">
+            <img src="BHPS logo.png" class="portal-logo" alt="Logo">
+            <h1>DOCUMENT REQUEST MANAGEMENT</h1>
+        </div>
+        <a href="logout.html" class="btn-logout">Log out</a>
+    </header>
+
+    <nav class="admin-nav">
+        <a href="admin_portal.html" class="nav-btn ">Dashboard</a>
+        <a href="master_list.html" class="nav-btn ">Master List</a>
+        <a href="announcements.html" class="nav-btn ">Announcement</a>
+        <a href="admin_requests.html" class="nav-btn active">Requests</a>
+        <a href="resident_validation.html" class="nav-btn ">
+            Resident Validation <span data-ek="pending-badge"></span>
+        </a>
+        <a href="tracking.html" class="nav-btn ">Tracking</a>
+    </nav>
+
+    <main class="request-main-container">
+        <div class="unified-card">
+            <section class="request-section">
+                <div class="list-header-row">
+                    <h2>BARANGAY DOCUMENT REQUESTS</h2>
+                    <div class="controls-group">
+                        <div class="search-container">
+                            <form action="" method="GET" class="admin-search-form">
+                                <i class="fas fa-search"></i>
+                                <input type="text" name="search" placeholder="Search requests...">
+                            </form>
+                        </div>
+                        <a href="admin_archived_request.html" class="btn-archive-toggle" style="text-decoration:none;"><i class="fas fa-archive"></i> Archived Requests</a>
+                    </div>
+                </div>
+
+                <div class="table-wrapper">
+                    <table class="admin-request-table">
+                        <thead>
+                            <tr>
+                                <th>No.</th>
+                                <th>Document Type</th>
+                                <th>Purpose</th>
+                                <th>Name</th>
+                                <th>Address</th>
+                                <th>Date Requested</th>
+                                <th>Status</th>
+                                <th>Action</th>
+                            </tr>
+                        </thead>
+                        <tbody id="ek-rows"></tbody>
+                    </table>
+                </div>
+            </section>
+        </div>
+    </main>
+
+    <div id="declineModal" class="admin-modal-overlay" style="display:none;">
+        <div class="admin-modal-card">
+            <div class="admin-modal-header">
+                <h3>Decline Request</h3>
+                <span class="admin-close-modal" onclick="closeDeclineModal()">&times;</span>
+            </div>
+            <form id="declineForm" method="POST">
+                <input type="hidden" name="request_id" id="decline_request_id">
+                <input type="hidden" name="action" value="decline">
+                <div class="admin-form-group">
+                    <label>Reason for Decline</label>
+                    <textarea name="decline_reason" required placeholder="Provide a reason for declining..."></textarea>
+                </div>
+                <div class="admin-modal-footer">
+                    <button type="button" class="btn-cancel" onclick="closeDeclineModal()">Cancel</button>
+                    <button type="submit" class="btn-confirm-decline">Decline</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <script>
+        function openDeclineModal(requestId) {
+            document.getElementById('decline_request_id').value = requestId;
+            document.getElementById('declineModal').style.display = 'flex';
+        }
+
+        function closeDeclineModal() {
+            document.getElementById('declineModal').style.display = 'none';
+            document.getElementById('declineForm').reset();
+        }
+
+        window.onclick = function(event) {
+            const modal = document.getElementById('declineModal');
+            if (event.target == modal) {
+                closeDeclineModal();
+            }
+        }
+    </script>
+    <script>
+        // Port of admin_requests.php (query + POST actions)
+        EK.run(async function () {
+            await EK.requireAdmin();
+            await EK.adminNavBadge();
+
+            async function handleAction(id, action, reason) {
+                if (action == 'approve' || action == 'decline') {
+                    await EK.rpc('admin_set_request_status', { p_id: id, p_action: action, p_reason: reason || '' });
+                } else if (action == 'archive') {
+                    await EK.rpc('admin_archive_request', { p_id: id });
+                }
+                window.location.href = 'admin_requests.html';
+            }
+
+            // Decline modal form
+            document.getElementById('declineForm').addEventListener('submit', function (e) {
+                e.preventDefault();
+                handleAction(Number(this.request_id.value), 'decline', this.decline_reason.value);
+            });
+
+            const search = new URLSearchParams(location.search).get('search') || '';
+            document.querySelector('input[name="search"]').value = search;
+            const like = function (v, term) { return String(v ?? '').toLowerCase().includes(String(term).toLowerCase()); };
+
+            const [{ data: rows, error }, residents] = await Promise.all([
+                EK.sb.from('document_requests').select('*').order('date_requested', { ascending: false }),
+                EK.residentIndex()
+            ]);
+            if (error) throw error;
+            const activeRequests = rows.filter(function (d) { return residents.has(d.resident_id); })
+                .map(function (d) { return Object.assign({}, residents.get(d.resident_id), d); })
+                .filter(function (d) { return like(d.first_name, search) || like(d.last_name, search) || like(d.document_type, search) || like(d.purpose, search); });
+
+            const tbody = document.getElementById('ek-rows');
+            if (!activeRequests.length) {
+                tbody.innerHTML = '<tr><td colspan="8" class="empty-msg">No active requests found.</td></tr>';
+                return;
+            }
+            tbody.innerHTML = activeRequests.map(function (req, idx) {
+                let actions = '';
+                if (req.status == 'Pending') {
+                    actions += '<form method="POST" style="display:inline;" data-request-id="' + req.id + '">'
+                        + '<button type="submit" name="action" value="approve" class="btn-action-icon btn-approve" title="Approve"><i class="fas fa-check"></i></button>'
+                        + '</form>'
+                        + '<button type="button" class="btn-action-icon btn-decline" title="Decline" onclick="openDeclineModal(' + req.id + ')"><i class="fas fa-xmark"></i></button>';
+                }
+                actions += '<button type="button" class="btn-action-icon btn-print" onclick="window.open(\'generate_pdf.html?id=' + req.id + '\', \'_blank\')" title="Print"><i class="fas fa-print"></i></button>'
+                    + '<form method="POST" style="display:inline;" data-request-id="' + req.id + '">'
+                    + '<button type="submit" name="action" value="archive" class="btn-action-icon btn-archive-act" title="Archive"><i class="fas fa-box-archive"></i></button>'
+                    + '</form>';
+                return '<tr class="resident-row">'
+                    + '<td>' + (idx + 1) + '</td>'
+                    + '<td><strong>' + EK.esc(req.document_type) + '</strong></td>'
+                    + '<td><small>' + EK.esc(req.purpose ?? 'N/A') + '</small></td>'
+                    + '<td class="name-cell">' + EK.esc(req.first_name + ' ' + req.last_name) + '</td>'
+                    + '<td><small>' + EK.esc(req.full_address ?? 'N/A') + '</small></td>'
+                    + '<td>' + EK.phpDate('M d, Y', req.date_requested) + '</td>'
+                    + '<td><span class="status-pill status-' + EK.esc(String(req.status).toLowerCase()) + '">' + EK.esc(req.status) + '</span></td>'
+                    + '<td class="action-btns"><div style="display:inline-flex; gap: 8px;">' + actions + '</div></td>'
+                    + '</tr>';
+            }).join('');
+            tbody.querySelectorAll('form[data-request-id]').forEach(function (form) {
+                form.addEventListener('submit', function (e) {
+                    e.preventDefault();
+                    handleAction(Number(form.dataset.requestId), e.submitter ? e.submitter.value : '');
+                });
+            });
+        });
+    </script>
+    <script src="js/admin-ai-widget.js"></script>
+    <script src="js/admin-backup.js"></script>
+</body>
+</html>

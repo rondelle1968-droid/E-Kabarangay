@@ -1,0 +1,96 @@
+<!DOCTYPE html>
+<html lang="en" class="ek-loading">
+<head>
+    <style>html.ek-loading body{visibility:hidden}</style>
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+    <script src="/api/config"></script>
+    <script src="js/ek.js"></script>
+    <script src="js/ek-dialog.js"></script>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Archived Requests | Admin</title>
+    <link rel="stylesheet" href="admin_portal-style.css">
+    <link rel="stylesheet" href="admin_request-style.css">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css">
+    <link rel="stylesheet" href="responsive.css">
+</head>
+<body>
+    <header class="admin-header">
+        <div class="logo-section">
+            <img src="BHPS logo.png" class="portal-logo" alt="Logo">
+            <h1>ARCHIVED REQUESTS</h1>
+        </div>
+        <a href="admin_requests.html" class="btn-logout" style="background: var(--admin-blue);">Back to Requests</a>
+    </header>
+
+    <main class="request-main-container">
+        <div class="unified-card">
+            <div class="list-header-row">
+                <h2 style="color: #666;">ARCHIVED DOCUMENT RECORDS</h2>
+            </div>
+
+            <div class="table-wrapper">
+                <table class="admin-request-table">
+                    <thead>
+                        <tr>
+                            <th>No.</th>
+                            <th>Document Type</th>
+                            <th>Purpose</th>
+                            <th>Name</th>
+                            <th>Address</th>
+                            <th>Date Requested</th>
+                            <th>Status</th>
+                            <th>Action</th>
+                        </tr>
+                    </thead>
+                    <tbody id="ek-rows"></tbody>
+                </table>
+            </div>
+        </div>
+    </main>
+    <script>
+        // Port of admin_archived_request.php
+        EK.run(async function () {
+            await EK.requireAdmin();
+            const [{ data: rows, error }, residents] = await Promise.all([
+                EK.sb.from('admin_archived_request').select('*').order('archived_at', { ascending: false }),
+                EK.residentIndex()
+            ]);
+            if (error) throw error;
+            const archivedRequests = rows.filter(function (d) { return residents.has(d.resident_id); })
+                .map(function (d) { return Object.assign({}, residents.get(d.resident_id), d); });
+
+            const tbody = document.getElementById('ek-rows');
+            if (!archivedRequests.length) {
+                tbody.innerHTML = '<tr><td colspan="8" class="empty-msg">No archived records found.</td></tr>';
+                return;
+            }
+            tbody.innerHTML = archivedRequests.map(function (arc, idx) {
+                return '<tr>'
+                    + '<td>' + (idx + 1) + '</td>'
+                    + '<td><strong>' + EK.esc(arc.document_type) + '</strong></td>'
+                    + '<td><small>' + EK.esc(arc.purpose ?? 'N/A') + '</small></td>'
+                    + '<td>' + EK.esc(arc.first_name + ' ' + arc.last_name) + '</td>'
+                    + '<td><small>' + EK.esc(arc.full_address ?? 'N/A') + '</small></td>'
+                    + '<td>' + EK.phpDate('M d, Y', arc.date_requested) + '</td>'
+                    + '<td><span class="status-pill status-' + EK.esc(String(arc.status ?? '').toLowerCase()) + '">' + EK.esc(arc.status ?? '') + '</span></td>'
+                    + '<td><form method="POST" data-request-id="' + arc.id + '">'
+                    + '<button type="submit" name="action" value="delete_perm" class="btn-action" style="color: #dc3545; background: none; border: none; cursor: pointer;" title="Delete Permanently">'
+                    + '<i class="fas fa-trash-can"></i></button></form></td>'
+                    + '</tr>';
+            }).join('');
+            tbody.querySelectorAll('form[data-request-id]').forEach(function (form) {
+                form.addEventListener('submit', async function (e) {
+                    e.preventDefault();
+                    if (!(await EKDialog.confirm('Permanently delete this archive?'))) return;
+                    const { error } = await EK.sb.from('admin_archived_request').delete().eq('id', Number(form.dataset.requestId));
+                    if (error) return alert(error.message);
+                    window.location.href = 'admin_archived_request.html';
+                });
+            });
+        });
+    </script>
+    <script src="js/admin-ai-widget.js"></script>
+    <script src="js/admin-backup.js"></script>
+</body>
+</html>

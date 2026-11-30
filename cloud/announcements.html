@@ -1,0 +1,416 @@
+<!DOCTYPE html>
+<html lang="en" class="ek-loading">
+<head>
+    <style>html.ek-loading body{visibility:hidden}</style>
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+    <script src="/api/config"></script>
+    <script src="js/ek.js"></script>
+    <script src="js/ek-dialog.js"></script>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Announcements | Admin</title>
+    <link rel="stylesheet" href="admin_portal-style.css">
+    <link rel="stylesheet" href="announcements-style.css">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css">
+    <link rel="stylesheet" href="responsive.css">
+</head>
+<body>
+    <header class="admin-header">
+        <div class="logo-section">
+            <img src="BHPS logo.png" class="portal-logo" alt="Logo">
+            <h1>ANNOUNCEMENT</h1>
+        </div>
+        <a href="logout.html" class="btn-logout">Log out</a>
+    </header>
+
+    <nav class="admin-nav">
+        <a href="admin_portal.html" class="nav-btn ">Dashboard</a>
+        <a href="master_list.html" class="nav-btn ">Master List</a>
+        <a href="announcements.html" class="nav-btn active">Announcement</a>
+        <a href="admin_requests.html" class="nav-btn ">Requests</a>
+        <a href="resident_validation.html" class="nav-btn ">
+            Resident Validation <span data-ek="pending-badge"></span>
+        </a>
+        <a href="tracking.html" class="nav-btn ">Tracking</a>
+    </nav>
+
+    <main class="announcement-container">
+        <div class="action-bar">
+            <button class="btn-primary" onclick="openModal()"><i class="fas fa-plus"></i> Post Announcement</button>
+            <div class="toggle-view">
+                <a href="announcements.html" class="view-link" data-view="active">All Announcements</a>
+                <a href="announcements.html?view=archived" class="view-link" data-view="archived">View Archived Announcement</a>
+            </div>
+        </div>
+
+        <h2 class="section-title" id="ek-section-title"></h2>
+
+        <div class="announcement-grid" id="ek-grid"></div>
+    </main>
+
+    <div id="announcementModal" class="modal">
+        <div class="modal-content">
+            <span class="close" onclick="closeModal()">&times;</span>
+            <h2 id="modalTitle">Post Announcement</h2>
+            <form action="announcements.html" method="POST" enctype="multipart/form-data" id="ek-announcement-form">
+                <input type="hidden" name="action" id="formAction" value="publish">
+                <input type="hidden" name="id" id="announcementId">
+                <input type="hidden" name="existing_media" id="existingMedia">
+                
+                <div class="input-group">
+                    <label>Title</label>
+                    <input type="text" name="title" id="inputTitle" required placeholder="Enter announcement title...">
+                </div>
+                <div class="input-group">
+                    <label>Description</label>
+                    <textarea name="description" id="inputDesc" rows="5" required placeholder="Enter description..."></textarea>
+                </div>
+                <div class="input-group">
+                    <label>Upload Image or Video</label>
+                    <input type="file" name="media" accept="image/*,video/*">
+                </div>
+                <button type="submit" class="publish-btn" id="submitBtn">Publish</button>
+            </form>
+        </div>
+    </div>
+
+    <div id="detailModal" class="modal detail-modal">
+        <div class="modal-content fb-layout">
+            <span class="close" onclick="closeDetailModal()">&times;</span>
+            <div class="fb-left">
+                <div id="detailMedia"></div>
+            </div>
+            <div class="fb-right-unified">
+                <div class="scrollable-content">
+                    <div class="fb-header-section">
+                        <div class="post-meta" id="detailTime"></div>
+                        <div class="expandable-container">
+                            <h2 id="detailTitle" class="title-text"></h2>
+                            <button id="seeMoreTitle" class="see-more-link" onclick="toggleText('detailTitle', 'seeMoreTitle', 40)">See More</button>
+                        </div>
+                        <div class="expandable-container">
+                            <p id="detailDesc" class="desc-text"></p>
+                            <button id="seeMoreDesc" class="see-more-link" onclick="toggleText('detailDesc', 'seeMoreDesc', 150)">See More</button>
+                        </div>
+                    </div>
+
+                    <div class="comments-section">
+                        <h3 class="comments-count">Comments</h3>
+                        <div id="commentsList"></div>
+                    </div>
+                </div>
+
+                <div class="comment-input-area">
+                    <div id="replyIndicator" style="display:none; padding: 5px 15px; background: #f0f2f5; font-size: 0.85rem;">
+                        Replying to <span id="replyingToName"></span>
+                        <button onclick="cancelReply()" style="border:none; background:none; color:red; cursor:pointer; margin-left:10px;">Cancel</button>
+                    </div>
+                    <form id="commentForm" class="comment-box">
+                        <input type="hidden" name="submit_comment" value="1">
+                        <input type="hidden" name="announcement_id" id="commentAnnId">
+                        <input type="hidden" name="parent_id" id="commentParentId">
+                        <textarea name="comment_text" id="commentText" placeholder="Write a comment..." required></textarea>
+                        <button type="submit" class="btn-send-icon"><i class="fas fa-paper-plane"></i></button>
+                    </form>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        let currentUserId = 0; // set after login (was $_SESSION['account_id'])
+        let isArchivedView = false; // true on announcements.html?view=archived (Announcement Archive)
+
+        function openModal() { document.getElementById('announcementModal').style.display = 'flex'; }
+        function closeModal() { 
+            document.getElementById('announcementModal').style.display = 'none'; 
+            document.getElementById('formAction').value = 'publish';
+            document.getElementById('modalTitle').innerText = 'Post Announcement';
+            document.getElementById('submitBtn').innerText = 'Publish';
+            document.getElementById('announcementId').value = '';
+            document.getElementById('inputTitle').value = '';
+            document.getElementById('inputDesc').value = '';
+            document.getElementById('existingMedia').value = '';
+        }
+
+        function viewDetails(announcement, comments) {
+            document.getElementById('detailTitle').innerText = announcement.title;
+            document.getElementById('detailDesc').innerText = announcement.description;
+            document.getElementById('detailTime').innerHTML = `<i class="far fa-clock"></i> Posted on: ${new Date(announcement.created_at).toLocaleString()}`;
+            document.getElementById('commentAnnId').value = announcement.announcement_id;
+
+            const mediaDiv = document.getElementById('detailMedia');
+            mediaDiv.innerHTML = '';
+            if (announcement.media_file) {
+                if (announcement.media_file.match(/\.(mp4|webm)$/i)) {
+                    mediaDiv.innerHTML = `<video src="${announcement.media_file}" controls style="max-width:100%; max-height:100%;"></video>`;
+                } else {
+                    mediaDiv.innerHTML = `<img src="${announcement.media_file}" style="max-width:100%; max-height:100%;">`;
+                }
+            }
+
+            renderComments(comments);
+            document.getElementById('detailModal').style.display = 'flex';
+            checkTextLength('detailTitle', 'seeMoreTitle', 40);
+            checkTextLength('detailDesc', 'seeMoreDesc', 150);
+        }
+
+        function renderComments(comments) {
+            const list = document.getElementById('commentsList');
+            list.innerHTML = '';
+            if (comments.length === 0) {
+                list.innerHTML = '<p class="no-comments">No comments yet.</p>';
+                return;
+            }
+
+            const parents = comments.filter(c => !c.parent_id);
+            const children = comments.filter(c => c.parent_id);
+
+            parents.forEach(p => {
+                list.innerHTML += createCommentHTML(p);
+                const repliesContainer = document.createElement('div');
+                repliesContainer.className = 'replies-container';
+                repliesContainer.id = `replies-${p.id}`;
+                list.appendChild(repliesContainer);
+
+                children.filter(c => c.parent_id == p.id).forEach(c => {
+                    repliesContainer.innerHTML += createCommentHTML(c, true);
+                });
+            });
+        }
+
+        function createCommentHTML(c, isReply = false) {
+            // archived announcements show their saved comments read-only
+            const isOwner = !isArchivedView && (parseInt(c.account_id) === currentUserId);
+            const actions = isOwner ? `
+                <div class="comment-actions">
+                    <button onclick="startEditComment(${c.id}, ${EK.esc(JSON.stringify(c.comment_text))})" class="action-btn">Edit</button>
+                    <button onclick="deleteComment(${c.id})" class="action-btn delete">Delete</button>
+                </div>
+            ` : '';
+
+            return `
+                <div class="comment-item ${isReply ? 'reply-item' : ''}" id="comment-${c.id}">
+                    <div class="comment-bubble">
+                        <div class="comment-user">${EK.esc(c.username)} <span class="sender-tag">${EK.esc(c.sender_type)}</span></div>
+                        <div class="comment-text" id="text-${c.id}">${EK.esc(c.comment_text)}</div>
+                    </div>
+                    <div class="comment-meta">
+                        ${new Date(c.created_at).toLocaleString()}
+                        ${!isReply && !isArchivedView ? `• <button class="reply-btn" onclick="replyTo(${c.id}, '${EK.esc(c.username)}')">Reply</button>` : ''}
+                    </div>
+                    ${actions}
+                </div>
+            `;
+        }
+
+        function replyTo(id, name) {
+            document.getElementById('commentParentId').value = id;
+            document.getElementById('replyIndicator').style.display = 'block';
+            document.getElementById('replyingToName').innerText = name;
+            document.getElementById('commentText').focus();
+        }
+
+        function cancelReply() {
+            document.getElementById('commentParentId').value = '';
+            document.getElementById('replyIndicator').style.display = 'none';
+        }
+
+        async function startEditComment(id, oldText) {
+            const newText = await EKDialog.prompt("Edit your comment:", oldText, { title: 'Edit comment' });
+            if (newText && newText !== oldText) {
+                const formData = new FormData();
+                formData.append('edit_comment', '1');
+                formData.append('comment_id', id);
+                formData.append('comment_text', newText);
+                EK.editComment(id, newText)
+                .then(() => { document.getElementById(`text-${id}`).innerText = newText; });
+            }
+        }
+
+        async function deleteComment(id) {
+            if (await EKDialog.confirm("Delete this comment?")) {
+                const formData = new FormData();
+                formData.append('delete_comment', '1');
+                formData.append('comment_id', id);
+                EK.rpc('delete_comment', { p_id: id })
+                .then(() => { 
+                    document.getElementById(`comment-${id}`).remove();
+                    const replies = document.getElementById(`replies-${id}`);
+                    if (replies) replies.remove();
+                });
+            }
+        }
+
+        function closeDetailModal() { document.getElementById('detailModal').style.display = 'none'; cancelReply(); }
+
+        document.getElementById('commentForm').onsubmit = function(e) {
+            e.preventDefault();
+            const formData = new FormData(this);
+            const parentId = document.getElementById('commentParentId').value;
+
+            EK.postComment(formData, 'Admin')
+            .then(data => {
+                const noComments = document.querySelector('.no-comments');
+                if (noComments) noComments.remove();
+
+                const newHtml = createCommentHTML(data, !!parentId);
+                if (parentId) {
+                    document.getElementById(`replies-${parentId}`).innerHTML += newHtml;
+                } else {
+                    const list = document.getElementById('commentsList');
+                    list.innerHTML += newHtml + `<div class="replies-container" id="replies-${data.id}"></div>`;
+                }
+                
+                this.reset();
+                cancelReply();
+            });
+        };
+
+        function editAnnouncement(data) {
+            openModal();
+            document.getElementById('formAction').value = 'update';
+            document.getElementById('modalTitle').innerText = 'Edit Announcement';
+            document.getElementById('submitBtn').innerText = 'Update';
+            document.getElementById('announcementId').value = data.announcement_id;
+            document.getElementById('inputTitle').value = data.title;
+            document.getElementById('inputDesc').value = data.description;
+            document.getElementById('existingMedia').value = data.media_file;
+        }
+
+        window.onclick = function(event) {
+            if (event.target == document.getElementById('announcementModal')) closeModal();
+            if (event.target == document.getElementById('detailModal')) closeDetailModal();
+        }
+
+        function toggleText(id, btnId, limit) {
+            const textElement = document.getElementById(id);
+            const btn = document.getElementById(btnId);
+            const isExpanded = textElement.classList.toggle('expanded');
+            btn.innerText = isExpanded ? 'See Less' : 'See More';
+        }
+
+        function checkTextLength(id, btnId, limit) {
+            const text = document.getElementById(id).innerText;
+            const btn = document.getElementById(btnId);
+            if (text.length <= limit) {
+                btn.style.display = 'none';
+            } else {
+                btn.style.display = 'inline';
+            }
+        }
+
+        // Port of announcements.php (queries + POST handlers)
+        EK.run(async function () {
+            const account = await EK.requireAdmin();
+            currentUserId = account.id;
+            await EK.adminNavBadge();
+
+            const view = new URLSearchParams(location.search).get('view') || 'active';
+            isArchivedView = view != 'active';
+            if (isArchivedView) document.querySelector('.comment-input-area').style.display = 'none';
+            document.querySelectorAll('.view-link[data-view]').forEach(function (a) { if (a.dataset.view == view) a.classList.add('active'); });
+            document.getElementById('ek-section-title').textContent = view == 'active' ? 'All Announcements' : 'Archived Announcements';
+
+            // publish / update
+            document.getElementById('ek-announcement-form').addEventListener('submit', async function (e) {
+                e.preventDefault();
+                const form = this;
+                const btn = document.getElementById('submitBtn');
+                btn.disabled = true;
+                try {
+                    let mediaFile = form.existing_media.value || '';
+                    const file = form.media.files[0];
+                    if (file) {
+                        // time() . "_" . basename(name)  (characters Supabase Storage rejects become "_")
+                        const name = Math.floor(Date.now() / 1000) + '_' + file.name.split(/[\\/]/).pop().replace(/[^\w!\-.*'() &$@=;:+,]/g, '_');
+                        const { error: upErr } = await EK.sb.storage.from('uploads').upload('announcement/' + name, file, { contentType: file.type || undefined });
+                        if (upErr) throw upErr;
+                        mediaFile = 'Upload/announcement/' + name;
+                    }
+                    const row = { title: form.title.value, description: form.description.value, media_file: mediaFile };
+                    const q = form.action.value === 'publish'
+                        ? EK.sb.from('announcements').insert(Object.assign(row, { status: 'Active' }))
+                        : EK.sb.from('announcements').update(row).eq('announcement_id', Number(form.id.value));
+                    const { error } = await q;
+                    if (error) throw error;
+                    window.location.href = 'announcements.html';
+                } catch (err) {
+                    btn.disabled = false;
+                    alert(err.message);
+                }
+            });
+
+            let announcements, comments;
+            if (isArchivedView) {
+                // Announcement Archive table (archived_announcements); comments are a saved snapshot
+                const { data, error } = await EK.sb.from('archived_announcements').select('*').order('archived_at', { ascending: false });
+                if (error) throw error;
+                announcements = data || [];
+                comments = {};
+                announcements.forEach(function (a) { comments[a.announcement_id] = a.comments || []; });
+            } else {
+                ({ announcements, comments } = await EK.announcementsWithComments(view));
+            }
+            const grid = document.getElementById('ek-grid');
+            if (!announcements.length) {
+                grid.innerHTML = '<div class="announcement-empty"><i class="fas fa-bullhorn"></i><p>No announcements to display.</p></div>';
+            }
+            announcements.forEach(function (a) {
+                const mediaUrl = a.media_file ? EK.uploadUrl(a.media_file) : '';
+                const forView = Object.assign({}, a, { media_file: a.media_file ? mediaUrl : a.media_file });
+                const card = document.createElement('div');
+                card.className = 'announcement-card';
+                let media = '';
+                if (a.media_file) {
+                    media = '<div class="card-media">' + (/\.(mp4|webm)$/i.test(a.media_file)
+                        ? '<video src="' + EK.esc(mediaUrl) + '" onerror="this.parentNode.remove()"></video>'
+                        : '<img src="' + EK.esc(mediaUrl) + '" alt="Media" onerror="this.parentNode.remove()">') + '</div>';
+                }
+                const desc = String(a.description);
+                const actionsHtml = view == 'active'
+                    ? '<button class="edit-btn" data-act="edit"><i class="fas fa-edit"></i> Edit</button>'
+                      + '<form method="POST" style="display:inline;" data-status="archived"><button type="submit" name="change_status" class="archive-btn"><i class="fas fa-archive"></i> Archive</button></form>'
+                    : '<form method="POST" style="display:inline;" data-status="active"><button type="submit" name="change_status" class="restore-btn"><i class="fas fa-undo"></i> Restore</button></form>'
+                      + '<form method="POST" style="display:inline;" data-delete="1"><button type="submit" name="delete_permanent" class="delete-btn"><i class="fas fa-trash"></i> Delete Permanently</button></form>';
+                card.innerHTML = media
+                    + '<div class="card-content">'
+                    + '<div class="post-meta"><i class="far fa-clock"></i> Posted on: ' + EK.phpDate('M d, Y | h:i A', a.created_at) + '</div>'
+                    + '<h3>' + EK.esc(a.title) + '</h3>'
+                    + '<p>' + EK.esc(desc.slice(0, 100)).replace(/\r\n|\n|\r/g, function (m) { return '<br />' + m; }) + (desc.length > 100 ? '...' : '') + '</p>'
+                    + '<div class="card-actions" onclick="event.stopPropagation()">' + actionsHtml + '</div>'
+                    + '</div>';
+                const annComments = comments[a.announcement_id] || [];
+                card.onclick = function () { viewDetails(forView, annComments); };
+
+                const editBtn = card.querySelector('[data-act="edit"]');
+                if (editBtn) editBtn.onclick = function () { editAnnouncement(a); };
+                card.querySelectorAll('form[data-status]').forEach(function (f) {
+                    f.addEventListener('submit', async function (e) {
+                        e.preventDefault();
+                        const newStatus = f.dataset.status;
+                        try {
+                            if (newStatus == 'archived') await EK.rpc('admin_archive_announcement', { p_id: a.announcement_id });
+                            else await EK.rpc('admin_restore_announcement', { p_archive_id: a.archive_id });
+                        } catch (err) { return alert(err.message); }
+                        window.location.href = newStatus == 'archived' ? 'announcements.html' : 'announcements.html?view=archived';
+                    });
+                });
+                card.querySelectorAll('form[data-delete]').forEach(function (f) {
+                    f.addEventListener('submit', async function (e) {
+                        e.preventDefault();
+                        if (!(await EKDialog.confirm('Permanently delete this announcement?'))) return;
+                        try {
+                            await EK.rpc('admin_delete_archived_announcement', { p_archive_id: a.archive_id });
+                        } catch (err) { return alert(err.message); }
+                        window.location.href = 'announcements.html?view=archived';
+                    });
+                });
+                grid.appendChild(card);
+            });
+        });
+    </script>
+    <script src="js/admin-ai-widget.js"></script>
+    <script src="js/admin-backup.js"></script>
+</body>
+</html>

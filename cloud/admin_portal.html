@@ -1,0 +1,379 @@
+<!DOCTYPE html>
+<html lang="en" class="ek-loading">
+<head>
+    <style>html.ek-loading body{visibility:hidden}</style>
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+    <script src="/api/config"></script>
+    <script src="js/ek.js"></script>
+    <script src="js/ek-dialog.js"></script>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Admin Portal | E-Kabarangay</title>
+    <link rel="stylesheet" href="admin_portal-style.css">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css">
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <link rel="stylesheet" href="responsive.css">
+</head>
+<body>
+    <header class="admin-header">
+        <div class="logo-section">
+            <img src="BHPS logo.png" class="portal-logo" alt="Logo">
+            <h1>ADMIN PORTAL</h1>
+        </div>
+        <a href="logout.html" class="btn-logout">Log out</a>
+    </header>
+
+    <nav class="admin-nav">
+        <a href="admin_portal.html" class="nav-btn active">Dashboard</a>
+        <a href="master_list.html" class="nav-btn ">Master List</a>
+        <a href="announcements.html" class="nav-btn ">Announcement</a>
+        <a href="admin_requests.html" class="nav-btn ">Requests</a>
+        <a href="resident_validation.html" class="nav-btn ">
+            Resident Validation <span data-ek="pending-badge"></span>
+        </a>
+        <a href="tracking.html" class="nav-btn ">Tracking</a>
+    </nav>
+
+    <div class="stats-row">
+        <div class="stat-card blue-accent"><h3>RESIDENTS</h3><p data-stat="residents"></p></div>
+        <div class="stat-card yellow-accent"><h3>HOUSEHOLDS</h3><p data-stat="households"></p></div>
+        <div class="stat-card red-accent"><h3>FAMILIES</h3><p data-stat="families"></p></div>
+        <div class="stat-card blue-accent"><h3>INFANTS</h3><p data-stat="infants"></p></div>
+        <div class="stat-card yellow-accent"><h3>YOUTHS</h3><p data-stat="youth"></p></div>
+        <div class="stat-card red-accent"><h3>SENIORS</h3><p data-stat="seniors"></p></div>
+    </div>
+
+    <main class="main-content-layout">
+        <aside class="summary-sidebar" id="ek-summary"></aside>
+
+        <section class="visualization-container">
+            <div class="chart-grid">
+                <div class="chart-card">
+                    <h3>Residents per Street</h3>
+                    <canvas id="streetChart"></canvas>
+                </div>
+                <div class="chart-card">
+                    <h3>Age Distribution</h3>
+                    <canvas id="ageChart"></canvas>
+                </div>
+
+                <div class="chart-card">
+                    <h3>Gender Distribution</h3>
+                    <div class="pie-wrapper">
+                        <canvas id="genderChart"></canvas>
+                    </div>
+                </div>
+                <div class="chart-card">
+                    <h3>Document Requests</h3>
+                    <div class="pie-wrapper">
+                        <canvas id="requestChart"></canvas>
+                    </div>
+                </div>
+
+                <div class="chart-card pyramid-card">
+                    <h3>Population Pyramid</h3>
+                    <div class="pyr" id="ek-pyramid"></div>
+                </div>
+            </div>
+        </section>
+    </main>
+
+    <script>
+        const palette = {
+            blue: '#1545a2',
+            lightBlue: '#3498db',
+            green: '#2ecc71',
+            yellow: '#f1c40f',
+            red: '#e74c3c',
+            purple: '#9b59b6',
+            teal: '#1abc9c',
+            pink: '#fd79a8'
+        };
+
+        const pieOptions = {
+            responsive: true,
+            maintainAspectRatio: false,
+            plugins: {
+                legend: { position: 'bottom', labels: { boxWidth: 12, padding: 15, font: { size: 11 } } },
+                tooltip: {
+                    callbacks: {
+                        label: function(context) {
+                            let sum = context.dataset.data.reduce((a, b) => a + b, 0);
+                            let value = context.raw;
+                            let percentage = sum > 0 ? ((value / sum) * 100).toFixed(1) + "%" : "0%";
+                            return ` ${context.label}: ${value} (${percentage})`;
+                        }
+                    }
+                }
+            }
+        };
+
+        function ekDrawCharts(D) {
+        new Chart(document.getElementById('streetChart'), {
+            type: 'bar',
+            data: {
+                labels: D.streetLabels,
+                datasets: [{
+                    label: 'Residents',
+                    data: D.streetCounts,
+                    backgroundColor: palette.blue,
+                    borderRadius: 5
+                }]
+            },
+            options: { 
+                responsive: true, 
+                maintainAspectRatio: false,
+                scales: { y: { beginAtZero: true, ticks: { stepSize: 1 } } } 
+            }
+        });
+
+        new Chart(document.getElementById('ageChart'), {
+            type: 'bar',
+            data: {
+                labels: Object.keys(D.ageBrackets),
+                datasets: [{
+                    label: 'Population Count',
+                    data: Object.values(D.ageBrackets),
+                    backgroundColor: palette.green,
+                    borderRadius: 5
+                }]
+            },
+            options: { 
+                responsive: true, 
+                maintainAspectRatio: false,
+                scales: { y: { beginAtZero: true, ticks: { stepSize: 1 } } } 
+            }
+        });
+
+        new Chart(document.getElementById('genderChart'), {
+            type: 'pie',
+            data: {
+                labels: ['Male', 'Female'],
+                datasets: [{
+                    data: [D.gender.Male, D.gender.Female],
+                    backgroundColor: [palette.lightBlue, palette.pink]
+                }]
+            },
+            options: pieOptions
+        });
+
+        const docTotal = Object.values(D.docStats).reduce(function (a, b) { return a + b; }, 0);
+        if (docTotal === 0) {
+            // A pie with only zeros draws nothing: show a clear empty state instead
+            document.getElementById('requestChart').parentNode.innerHTML =
+                '<p class="pie-empty"><i class="fas fa-file-alt"></i><br>No document requests yet.</p>';
+        } else
+        new Chart(document.getElementById('requestChart'), {
+            type: 'pie',
+            data: {
+                labels: Object.keys(D.docStats),
+                datasets: [{
+                    data: Object.values(D.docStats),
+                    backgroundColor: [palette.yellow, palette.teal, palette.purple, palette.red]
+                }]
+            },
+            options: pieOptions
+        });
+        }
+
+        // Port of the data queries at the top of admin_portal.php
+        // SELECT label, COUNT(*) ... GROUP BY label HAVING value > 0 (MariaDB sorts groups by key)
+        function groupCount(values) {
+            const map = new Map();
+            values.forEach(function (v) {
+                const k = (v === null || v === undefined) ? null : String(v).toLowerCase();
+                if (!map.has(k)) map.set(k, { label: v ?? null, value: 0 });
+                map.get(k).value++;
+            });
+            return Array.from(map.entries()).sort(function (a, b) {
+                if (a[0] === null) return -1;
+                if (b[0] === null) return 1;
+                return a[0] < b[0] ? -1 : a[0] > b[0] ? 1 : 0;
+            }).map(function (e) { return e[1]; }).filter(function (g) { return g.value > 0; });
+        }
+        const eq = function (a, b) { return a !== null && a !== undefined && String(a).toLowerCase() === String(b).toLowerCase(); };
+
+        function sumItems(stats) {
+            return stats.map(function (stat) {
+                return '\n                    <div class="sum-item"><span>' + EK.esc(stat.label ?? '') + '</span><strong>' + stat.value + '</strong></div>';
+            }).join('');
+        }
+
+        // Population pyramid: 5-year age groups (0-4 ... 95-99, 100+), oldest at the top,
+        // Male bars extend to the left, Female bars to the right.
+        function renderPyramid(residents) {
+            const el = document.getElementById('ek-pyramid');
+            const groups = [];
+            for (let a = 0; a < 100; a += 5) groups.push({ label: a + '-' + (a + 4), min: a, max: a + 4, male: 0, female: 0 });
+            groups.push({ label: '100+', min: 100, max: Infinity, male: 0, female: 0 });
+            let totalMale = 0, totalFemale = 0;
+            residents.forEach(function (r) {
+                if (!r.dob) return;
+                const age = Math.max(0, EK.age(r.dob));
+                const g = groups.find(function (x) { return age >= x.min && age <= x.max; });
+                if (!g) return;
+                if (eq(r.sex, 'Male')) { g.male++; totalMale++; }
+                else if (eq(r.sex, 'Female')) { g.female++; totalFemale++; }
+            });
+            const total = totalMale + totalFemale;
+            if (!total) { el.innerHTML = '<p class="pyr-empty">No resident data to display.</p>'; return; }
+
+            // "nice" axis: 0, step, 2*step ... (at most ~5 ticks per side)
+            const maxVal = Math.max.apply(null, groups.map(function (g) { return Math.max(g.male, g.female); }));
+            const steps = [1, 2, 5, 10, 20, 25, 50, 100, 200, 250, 500, 1000, 2000, 5000];
+            const step = steps.find(function (s) { return maxVal / s <= 5; }) || Math.ceil(maxVal / 5);
+            const axisMax = Math.max(step, Math.ceil(maxVal / step) * step);
+            const ticks = [];
+            for (let t = 0; t <= axisMax; t += step) ticks.push(t);
+            const pct = function (v) { return (v / axisMax * 100); };
+            const share = function (v) { return (v / total * 100).toFixed(1) + '%'; };
+
+            const rows = groups.slice().reverse();   // 100+ at the top, 0-4 at the bottom
+            const maleColors = ['#3b5b8c', '#8aa6cc'], femaleColors = ['#c95f61', '#f0a3a4'];
+            const gridLeft = ticks.map(function (t) { return '<div class="pyr-grid" style="left:' + (100 - pct(t)) + '%"></div>'; }).join('');
+            const gridRight = ticks.map(function (t) { return '<div class="pyr-grid" style="left:' + pct(t) + '%"></div>'; }).join('');
+            const bar = function (g, side, i) {
+                const v = g[side];
+                const color = (side === 'male' ? maleColors : femaleColors)[i % 2];
+                const tip = (side === 'male' ? 'Male' : 'Female') + ', age ' + g.label + ': ' + v + ' (' + share(v) + ' of residents)';
+                return '<div class="pyr-bar-row" title="' + EK.esc(tip) + '">'
+                    + '<div class="pyr-bar" style="width:' + pct(v) + '%; background:' + color + ';">'
+                    + (v > 0 ? '<span class="pyr-val">' + v + '</span>' : '') + '</div></div>';
+            };
+
+            el.innerHTML = ''
+                + '<div class="pyr-row3 pyr-head">'
+                +   '<div class="male">Male <span class="total">(' + totalMale + ')</span></div><div></div>'
+                +   '<div class="female">Female <span class="total">(' + totalFemale + ')</span></div>'
+                + '</div>'
+                + '<div class="pyr-row3">'
+                +   '<div class="pyr-side left">' + gridLeft + rows.map(function (g, i) { return bar(g, 'male', i); }).join('') + '</div>'
+                +   '<div class="pyr-labels">' + rows.map(function (g) { return '<span>' + g.label + '</span>'; }).join('') + '</div>'
+                +   '<div class="pyr-side right">' + gridRight + rows.map(function (g, i) { return bar(g, 'female', i); }).join('') + '</div>'
+                + '</div>'
+                + '<div class="pyr-row3">'
+                +   '<div class="pyr-axis">' + ticks.map(function (t) { return '<span style="left:' + (100 - pct(t)) + '%">' + t + '</span>'; }).join('') + '</div>'
+                +   '<div class="pyr-axis-center">Age Group</div>'
+                +   '<div class="pyr-axis">' + ticks.map(function (t) { return '<span style="left:' + pct(t) + '%">' + t + '</span>'; }).join('') + '</div>'
+                + '</div>'
+                + '<div class="pyr-row3 pyr-foot">'
+                +   '<div>Population (number of residents)</div><div></div>'
+                +   '<div class="right">Population (number of residents)</div>'
+                + '</div>';
+        }
+
+        EK.run(async function () {
+            await EK.requireAdmin();
+            await EK.adminNavBadge();
+
+            const [resQ, hhQ, famQ, docQ, arcQ, admArcDocQ, resArcDocQ] = await Promise.all([
+                EK.sb.from('residents')
+                    .select('id, first_name, last_name, dob, sex, civil_status, contact_no, pregnancy_status, breastfeeding_type, employment_status, educational_attainment, is_pwd, pwd_details, address(street, address_type), household_info(toilet_type, water_source, iodized_salt, iron_fortified_rice)')
+                    .eq('status', 'Approved').order('last_name', { ascending: true }),
+                EK.sb.from('households').select('id', { count: 'exact', head: true }),
+                EK.sb.from('family_groups').select('id', { count: 'exact', head: true }),
+                EK.sb.from('document_requests').select('document_type'),
+                EK.sb.from('archived_residents').select('resident_id'),
+                // Archiving a request moves it out of document_requests, so the
+                // archived requests are counted too (otherwise the pie chart goes empty)
+                EK.sb.from('admin_archived_request').select('document_type'),
+                EK.sb.from('archived_requests').select('document_type')
+            ]);
+            if (resQ.error) throw resQ.error;
+            if (arcQ.error) throw arcQ.error;
+            // Only active residents in the master list: archived residents are not counted
+            const archivedIds = new Set((arcQ.data || []).map(function (a) { return a.resident_id; }));
+            const residents = resQ.data.filter(function (r) { return !archivedIds.has(r.id); });
+
+            let totalInfants = 0, totalYouth = 0, totalSeniors = 0;
+            const ageBrackets = { '0-3': 0, '4-14': 0, '15-30': 0, '31-59': 0, '60-100': 0 };
+            const gender = { Male: 0, Female: 0 };
+            residents.forEach(function (r) {
+                const age = r.dob ? EK.age(r.dob) : 0;
+                const hasInfant = eq(r.pregnancy_status, 'Delivered') || (r.breastfeeding_type && r.breastfeeding_type !== 'None');
+                if (hasInfant) totalInfants++;
+                if (age >= 15 && age <= 30) totalYouth++;
+                if (age >= 60) totalSeniors++;
+                if (age >= 4 && age <= 14) ageBrackets['4-14']++;
+                else if (age >= 15 && age <= 30) ageBrackets['15-30']++;
+                else if (age >= 31 && age <= 59) ageBrackets['31-59']++;
+                else if (age >= 60) ageBrackets['60-100']++;
+                if (r.sex == 'Male') gender.Male++;
+                if (r.sex == 'Female') gender.Female++;
+            });
+            ageBrackets['0-3'] = totalInfants;
+
+            const stats = { residents: residents.length, households: hhQ.count || 0, families: famQ.count || 0,
+                            infants: totalInfants, youth: totalYouth, seniors: totalSeniors };
+            document.querySelectorAll('[data-stat]').forEach(function (el) { el.textContent = stats[el.dataset.stat]; });
+
+            const currentStreets = [];
+            const hhRows = [];
+            residents.forEach(function (r) {
+                (r.address || []).forEach(function (a) { if (eq(a.address_type, 'current')) currentStreets.push(a.street); });
+                (r.household_info || []).forEach(function (h) { hhRows.push(h); });
+            });
+            const streetStats = groupCount(currentStreets);
+
+            const docTypes = ['Barangay Clearance', 'Barangay Certificate', 'Certificate of Indigency', 'Certificate of Residency'];
+            const docStats = {};
+            const allDocRequests = [].concat(docQ.data || [], admArcDocQ.data || [], resArcDocQ.data || []);
+            docTypes.forEach(function (t) { docStats[t] = allDocRequests.filter(function (d) { return eq(d.document_type, t); }).length; });
+
+            const employmentStats = groupCount(residents.map(function (r) { return r.employment_status; }));
+            const educationStats = groupCount(residents.map(function (r) { return r.educational_attainment; }));
+            const pregVal = residents.filter(function (r) { return eq(r.pregnancy_status, 'Pregnant'); }).length;
+            const saltVal = hhRows.filter(function (h) { return eq(h.iodized_salt, 'Yes'); }).length;
+            const riceVal = hhRows.filter(function (h) { return eq(h.iron_fortified_rice, 'Yes'); }).length;
+            const bfStats = groupCount(residents.filter(function (r) { return r.breastfeeding_type !== null && !eq(r.breastfeeding_type, 'None'); })
+                                                .map(function (r) { return r.breastfeeding_type; }));
+            const toiletStats = groupCount(hhRows.map(function (h) { return h.toilet_type; }));
+            const waterStats = groupCount(hhRows.map(function (h) { return h.water_source; }));
+
+            // PWD (Persons with Disability) section of the left panel
+            const pwdResidents = residents.filter(function (r) { return eq(r.is_pwd, 'Yes'); });
+            const pwdTypeStats = groupCount(pwdResidents.map(function (r) {
+                return (r.pwd_details && String(r.pwd_details).trim()) ? String(r.pwd_details).trim() : 'Not specified';
+            }));
+
+            let html = '';
+            if (employmentStats.length || educationStats.length) {
+                html += '\n            <div class="summary-card">\n                <h4 class="blue-border">EMPLOYMENT & EDUCATION</h4>';
+                if (employmentStats.length) html += '\n                <p class="sub-label">Employment Status</p>' + sumItems(employmentStats);
+                if (educationStats.length) html += '\n                <br>\n                <p class="sub-label">Educational Attainment</p>' + sumItems(educationStats);
+                html += '\n            </div>\n';
+            }
+            if (pregVal > 0 || saltVal > 0 || riceVal > 0 || bfStats.length) {
+                html += '\n            <div class="summary-card">\n                <h4 class="blue-border">HEALTH PROFILING</h4>';
+                if (pregVal > 0) html += '\n                <div class="sum-item"><span>Pregnant</span><strong>' + pregVal + '</strong></div>';
+                if (saltVal > 0) html += '\n                <div class="sum-item"><span>Iodized Salt User</span><strong>' + saltVal + '</strong></div>';
+                if (riceVal > 0) html += '\n                <div class="sum-item"><span>Iron Fortified Rice User</span><strong>' + riceVal + '</strong></div>';
+                if (bfStats.length) html += '\n                <hr>\n                <p class="sub-label">BREASTFEEDING TYPE</p>' + sumItems(bfStats);
+                html += '\n            </div>\n';
+            }
+            // PWD section: directly beneath Health Profiling
+            html += '\n            <div class="summary-card">\n                <h4 class="blue-border">PWD (PERSONS WITH DISABILITY)</h4>'
+                 + '\n                <div class="sum-item"><span>Total PWD</span><strong>' + pwdResidents.length + '</strong></div>';
+            if (pwdTypeStats.length) html += '\n                <hr>\n                <p class="sub-label">TYPE OF DISABILITY</p>' + sumItems(pwdTypeStats);
+            html += '\n            </div>\n';
+            if (toiletStats.length || waterStats.length) {
+                html += '\n            <div class="summary-card">\n                <h4 class="blue-border">ENVIRONMENTAL SANITATION</h4>';
+                if (toiletStats.length) html += '\n                <p class="sub-label">Toilet Types</p>' + sumItems(toiletStats);
+                if (waterStats.length) html += '\n                <br>\n                <p class="sub-label">Water Sources</p>' + sumItems(waterStats);
+                html += '\n            </div>\n';
+            }
+            document.getElementById('ek-summary').innerHTML = html;
+            renderPyramid(residents);
+
+            EK.reveal();   // charts need a visible canvas to size correctly
+            ekDrawCharts({
+                streetLabels: streetStats.map(function (g) { return g.label; }),
+                streetCounts: streetStats.map(function (g) { return g.value; }),
+                ageBrackets: ageBrackets, gender: gender, docStats: docStats
+            });
+        });
+    </script>
+    <script src="js/admin-ai-widget.js"></script>
+    <script src="js/admin-backup.js"></script>
+</body>
+</html>

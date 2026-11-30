@@ -1,0 +1,92 @@
+<!DOCTYPE html>
+<html lang="en" class="ek-loading">
+<head>
+    <style>html.ek-loading body{visibility:hidden}</style>
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+    <script src="/api/config"></script>
+    <script src="js/ek.js"></script>
+    <script src="js/ek-dialog.js"></script>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Change ID Picture | E-Kabarangay</title>
+    <link rel="stylesheet" href="change_id_picture-style.css">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css">
+    <link rel="stylesheet" href="responsive.css">
+</head>
+<body>
+    <div class="change-id-page">
+        <header class="page-header">
+            <div class="logo-title">
+                <img src="BHPS logo.png" alt="Logo" class="page-logo">
+                <h1>CHANGE ID PICTURE</h1>
+            </div>
+        </header>
+
+        <main class="content-wrapper">
+            <form action="change_id_picture.html" method="POST" enctype="multipart/form-data" class="upload-card" id="ek-upload-form">
+                <h3 class="upload-label">Upload your ID picture:</h3>
+                
+                <div class="drop-zone" onclick="document.getElementById('fileInput').click()">
+                    <div class="drop-zone-content">
+                        <i class="fas fa-upload upload-icon"></i>
+                        <span class="upload-text">Upload ID</span>
+                        <p class="support-text">Supports: JPG, JPEG, and PNG</p>
+                        <p id="fileNameDisplay" style="margin-top: 10px; color: #1545a2; font-weight: bold;"></p>
+                    </div>
+                    <input type="file" name="id_picture" id="fileInput" hidden accept=".jpg,.jpeg,.png" required onchange="displayFileName()">
+                </div>
+
+                <p id="ek-error" style="color: #ffcc00; margin-bottom: 10px; display:none"></p>
+
+                <button type="submit" class="submit-btn">Change ID Picture</button>
+
+                <div class="footer-actions">
+                    <a href="profile.html" class="back-link">
+                        <i class="fas fa-arrow-left"></i> Back
+                    </a>
+                </div>
+            </form>
+        </main>
+    </div>
+
+    <script>
+        function displayFileName() {
+            const input = document.getElementById('fileInput');
+            const display = document.getElementById('fileNameDisplay');
+            if (input.files.length > 0) {
+                display.innerText = "Selected: " + input.files[0].name;
+            }
+        }
+    </script>
+    <script>
+        // Port of the POST handler in change_id_picture.php
+        EK.run(async function () {
+            const account = await EK.requireLogin();
+            const form = document.getElementById('ek-upload-form');
+            const errBox = document.getElementById('ek-error');
+            const showError = function (msg) { errBox.textContent = msg; errBox.style.display = ''; };
+
+            form.addEventListener('submit', async function (e) {
+                e.preventDefault();
+                const file = document.getElementById('fileInput').files[0];
+                if (!file) return showError('An error occurred during upload.');
+                const allowedTypes = ['image/jpeg', 'image/jpg', 'image/png'];
+                if (!allowedTypes.includes(file.type)) return showError('Invalid file type. Only JPG, JPEG, and PNG are allowed.');
+
+                const extension = file.name.includes('.') ? file.name.split('.').pop() : '';
+                const newFileName = 'ID_' + account.id + '_' + Math.floor(Date.now() / 1000) + '.' + extension;
+
+                const { error: upErr } = await EK.sb.storage.from('uploads')
+                    .upload('id_pictures/' + newFileName, file, { contentType: file.type, upsert: false });
+                if (upErr) return showError('Failed to move uploaded file.');
+
+                const { error } = await EK.sb.from('residents').update({ id_picture: newFileName }).eq('account_id', account.id);
+                if (error) return showError('Database update failed.');
+
+                EK.flash('update_success', 'ID Picture Updated Successfully!');
+                window.location.href = 'profile.html?updated=1';
+            });
+        });
+    </script>
+</body>
+</html>

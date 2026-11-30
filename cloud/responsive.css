@@ -1,0 +1,247 @@
+/*
+ * responsive.css: shared mobile / tablet layer for every page.
+ * Loaded last in <head> so it can adapt each page's existing layout.
+ * It only changes sizing and flow (padding, columns, wrapping, scroll
+ * containers) and never colours, wording or behaviour. Desktop layouts are
+ * untouched apart from the overflow-safe grid minimums below.
+ */
+
+/* ---------- Global safety net ---------- */
+html { overflow-x: hidden; -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
+img, video { max-width: 100%; }
+input, select, textarea { max-width: 100%; }
+.search-container input { box-sizing: border-box; }
+
+/* Grid columns whose fixed minimum is wider than a small phone */
+.hh-grid { grid-template-columns: repeat(auto-fill, minmax(min(380px, 100%), 1fr)) !important; }
+.announcement-grid { grid-template-columns: repeat(auto-fill, minmax(min(310px, 100%), 1fr)); }
+.validation-grid { grid-template-columns: repeat(auto-fill, minmax(min(270px, 100%), 1fr)); }
+.why-choose-grid { grid-template-columns: repeat(auto-fit, minmax(min(280px, 100%), 1fr)); }
+.form-grid { grid-template-columns: repeat(auto-fit, minmax(min(200px, 100%), 1fr)); }
+.filter-grid { grid-template-columns: repeat(auto-fill, minmax(min(170px, 100%), 1fr)) !important; }
+
+/* Tables scroll inside their card instead of stretching the page */
+.table-wrapper,
+.archive-card,
+div:has(> table.resident-table) {
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+}
+body:not(.ekr) .table-card { overflow-x: auto; }
+
+/* =====================================================================
+   Tablet (≤ 1024px)
+   ===================================================================== */
+@media (max-width: 1024px) {
+    /* Resident (non-refreshed) dashboard header & layout */
+    body:not(.ekr) .dashboard-header { flex-wrap: wrap; gap: 16px; padding: 15px 24px; }
+    body:not(.ekr) .header-actions { flex-wrap: wrap; gap: 14px; }
+    body:not(.ekr) .dashboard-container { grid-template-columns: minmax(0, 1fr); padding: 24px; }
+
+    /* Admin */
+    .admin-header { flex-wrap: wrap; gap: 12px; padding: 14px 24px; }
+    .stats-row { padding: 0 24px; }
+    .main-content-layout { padding: 0 24px 32px; }
+    main.main-content-layout[style] { padding: 0 24px 32px !important; }
+    .request-main-container,
+    .tracking-container,
+    .ai-container,
+    .announcement-container,
+    .validation-container { padding-left: 24px; padding-right: 24px; }
+
+    /* Announcement / post detail viewers: give the text column more room */
+    .detail-modal .fb-left { flex: 0 0 58%; }
+    .detail-modal .fb-right-unified { flex: 1 1 42%; min-width: 0; }
+}
+
+/* =====================================================================
+   Large phone / small tablet (≤ 760px)
+   ===================================================================== */
+@media (max-width: 760px) {
+    /* ----- Media + comments modals (Dashboard, Announcements) stack ----- */
+    .modal-content.fb-layout,
+    .detail-modal .modal-content {
+        flex-direction: column;
+        width: 100vw;
+        height: 100vh;
+        height: 100dvh;
+        max-width: none;
+        border-radius: 0;
+    }
+    .modal-content.fb-layout .fb-left,
+    .detail-modal .fb-left {
+        flex: 0 0 auto;
+        height: 38vh;
+        width: 100%;
+        border-right: none;
+    }
+    .modal-content.fb-layout .fb-left:empty,
+    .modal-content.fb-layout .fb-left:has(#detailMedia:empty),
+    .detail-modal .fb-left:has(#detailMedia:empty) { display: none; }
+    .modal-content.fb-layout .fb-right-unified,
+    .detail-modal .fb-right-unified {
+        flex: 1 1 auto;
+        min-height: 0;
+        width: 100%;
+        height: auto;
+    }
+    .modal-content.fb-layout .close,
+    .detail-modal .close {
+        color: #fff;
+        background: rgba(0, 0, 0, .55);
+        width: 36px;
+        height: 36px;
+        border-radius: 50%;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        line-height: 1;
+    }
+    #detailMedia { width: 100%; height: 100%; display: flex; align-items: center; justify-content: center; }
+
+    /* Small dialogs keep a margin from the screen edge */
+    .modal-overlay { padding: 16px; box-sizing: border-box; }
+    .modal-content:not(.fb-layout) { padding: 24px 20px; }
+    .admin-modal-card { padding: 20px; }
+
+    /* ----- Resident pages without the refreshed theme ----- */
+    body:not(.ekr) .dashboard-header { flex-direction: column; align-items: flex-start; padding: 16px; }
+    body:not(.ekr) .header-actions { width: 100%; justify-content: space-between; }
+    body:not(.ekr) .welcome-text h1 { font-size: 1.2rem; overflow-wrap: anywhere; }
+    body:not(.ekr) .profile-img-container { width: 64px; height: 64px; flex: 0 0 64px; }
+    body:not(.ekr) .banner-section { padding: 18px 16px; }
+    body:not(.ekr) .banner-text h1 { font-size: 1.5rem; }
+    body:not(.ekr) .banner-nav { flex-wrap: wrap; justify-content: flex-start; gap: 8px; }
+    body:not(.ekr) .nav-item { padding: 8px 16px; font-size: .85rem; }
+    body:not(.ekr) .info-grid { grid-template-columns: minmax(0, 1fr); }
+    .requests-container { padding: 24px 16px; }
+    body:not(.ekr) .section-header { flex-wrap: wrap; gap: 12px; }
+    body:not(.ekr) .table-card table { min-width: 560px; }
+    .ph-time span { overflow-wrap: anywhere; }
+
+    /* ----- Admin: header, nav, toolbars ----- */
+    .admin-header { padding: 12px 16px; }
+    .logo-section { min-width: 0; }
+    .logo-section h1 { font-size: 1.1rem; overflow-wrap: anywhere; }
+    .portal-logo { width: 46px; }
+    .header-actions { min-width: 0; }
+    .admin-nav { max-width: calc(100% - 24px); margin: 14px auto 20px; gap: 4px; }
+    .admin-nav .nav-btn { padding: 8px 12px; font-size: .82rem; }
+
+    .stats-row { grid-template-columns: repeat(2, minmax(0, 1fr)); padding: 0 16px; gap: 12px; }
+    .stat-card p { font-size: 1.45rem; }
+    .main-content-layout { padding: 0 16px 28px; gap: 16px; }
+    main.main-content-layout[style] { padding: 0 16px 28px !important; }
+    .request-main-container,
+    .tracking-container,
+    .ai-container,
+    .announcement-container,
+    .validation-container { padding-left: 16px; padding-right: 16px; }
+    .chart-card { padding: 16px; }
+    .chart-card canvas { height: 240px !important; }
+    .pie-wrapper { height: 240px; }
+
+    .unified-card, .archive-card { padding: 16px; }
+    .list-header-row,
+    .flex-header { flex-wrap: wrap; gap: 12px; }
+    .controls-group { flex-wrap: wrap; width: 100%; gap: 10px; }
+    .controls-group .search-container,
+    .admin-search-form { flex: 1 1 220px; min-width: 0; }
+    .admin-search-form input { width: 100%; box-sizing: border-box; }
+    .action-bar,
+    .filter-buttons,
+    .export-buttons,
+    .tab-buttons,
+    .result-bar { flex-wrap: wrap; }
+    .action-bar { justify-content: flex-start; }
+    .search-container { max-width: none; }
+    .age-range input { min-width: 0; }
+
+    .admin-request-table,
+    .resident-table,
+    .archive-card .resident-table { min-width: 640px; }
+    .changes-list { min-width: 180px; }
+
+    /* Households */
+    .hh-header { flex-wrap: wrap; gap: 8px; }
+    .member-row { flex-wrap: wrap; gap: 6px; }
+
+    /* Admin AI page */
+    .ai-card { padding: 16px; height: 78vh; height: 78dvh; border-radius: 16px; }
+    .ai-chat-box { padding: 6px 4px; }
+    .chat-message-row { max-width: 96%; gap: 10px; }
+
+    /* ----- Auth & profile forms ----- */
+    .form-card { padding: 32px 24px; border-radius: 20px; }
+    .top-header h1 { font-size: 2rem; }
+    .main-logo { width: 60px; height: 60px; margin-right: 14px; }
+    .form-card .input-group label { font-size: 1rem; }
+    .btn-register, .btn-change { padding: 14px 40px; font-size: 1.35rem; max-width: 100%; }
+    .form-card .back-section { position: static; margin-top: 24px; }
+    .back-section .btn-back { font-size: 1.05rem; padding: 10px 24px; display: inline-flex; }
+
+    .registration-card { padding: 20px 16px; }
+    .logo-header { font-size: 1.5rem; }
+    .logo-header img { width: 48px; }
+    .section-box { padding: 18px 14px 14px; }
+    .footer-actions { flex-wrap: wrap; gap: 12px; }
+
+    .page-header { padding: 20px 16px; }
+    .page-logo { width: 60px; height: 60px; }
+    .change-id-page .logo-title h1 { font-size: 1.5rem; }
+    .upload-card { padding: 26px 20px; }
+    .drop-zone { padding: 36px 16px; }
+
+    /* Privacy / Terms */
+    .legal-header h1 { font-size: 1.6rem; }
+    .legal-content h2 { font-size: 1.35rem; }
+    .legal-footer { padding: 16px 20px; justify-content: center; }
+    .legal-content p, .legal-content li { text-align: left; }
+}
+
+/* =====================================================================
+   Phone (≤ 480px)
+   ===================================================================== */
+@media (max-width: 480px) {
+    .admin-header .header-actions { flex-direction: row; flex-wrap: wrap; width: 100%; }
+    .admin-header .header-actions > * { flex: 1 1 auto; }
+    .admin-header .header-actions-sep { display: none; }
+    .stat-card { padding: 14px; }
+    .stat-card p { font-size: 1.3rem; }
+    .pyr { padding: 0 10px; }
+
+    .export-buttons, .filter-buttons { width: 100%; }
+    .export-buttons > *, .filter-buttons > * { flex: 1 1 auto; justify-content: center; text-align: center; }
+    .action-bar > a { flex: 1 1 auto; justify-content: center; }
+    .validation-actions { flex-wrap: wrap; }
+
+    body:not(.ekr) .header-actions { flex-direction: column; align-items: flex-start; }
+    body:not(.ekr) .ph-time { text-align: left; }
+    body:not(.ekr) .banner-logo { height: 56px; }
+    body:not(.ekr) .banner-content { gap: 12px; }
+
+    /* Login */
+    .main-title { font-size: 2.3rem; }
+    .sub-title { font-size: 1.1rem; }
+    .branding-content .logo { width: 140px; margin-bottom: 20px; }
+    .branding-side { padding: 40px 18px; }
+    .login-side { padding: 32px 18px; }
+
+    /* Auth & profile forms */
+    body > .main-container { padding: 16px; }
+    .form-card { padding: 26px 18px; }
+    .top-header h1 { font-size: 1.6rem; }
+    .main-logo { width: 48px; height: 48px; }
+    .btn-register, .btn-change { width: 100%; padding: 13px 20px; font-size: 1.2rem; }
+    .terms-group { align-items: flex-start; }
+    .footer-actions .btn { flex: 1 1 auto; text-align: center; }
+    .change-id-page .logo-title h1 { font-size: 1.25rem; }
+    .page-logo { width: 48px; height: 48px; }
+    .upload-text { font-size: 1.05rem; }
+
+    /* Privacy / Terms */
+    .legal-header { padding: 20px 16px; }
+    .legal-header h1 { font-size: 1.35rem; }
+    .legal-content { padding: 20px 18px !important; }
+    .legal-content ul { margin-left: 18px; }
+}

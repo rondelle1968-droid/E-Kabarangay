@@ -1,0 +1,369 @@
+<!DOCTYPE html>
+<html lang="en" class="ek-loading">
+<head>
+    <style>html.ek-loading body{visibility:hidden}</style>
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+    <script src="/api/config"></script>
+    <script src="js/ek.js"></script>
+    <script src="js/ek-dialog.js"></script>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Registration | BHPS</title>
+    <link rel="stylesheet" href="register_details-style.css">
+    <script src="register_details-script.js" defer></script>
+    <link rel="stylesheet" href="responsive.css">
+</head>
+<body>
+<div class="main-wrapper">
+    <div class="logo-header">
+        <img src="BHPS logo.png" alt="Logo">
+        <span>REGISTRATION</span>
+    </div>
+
+    <div class="registration-card">
+        <form method="POST" enctype="multipart/form-data">
+            <h2 class="section-title">Personal Profile</h2>
+            <div class="form-grid">
+                <div class="input-group">
+                    <label>First Name: <span data-err="first_name"></span></label>
+                    <input type="text" name="first_name" value="">
+                </div>
+                <div class="input-group">
+                    <label>Middle Name:</label>
+                    <input type="text" name="middle_name" value="">
+                </div>
+                <div class="input-group">
+                    <label>Last Name: <span data-err="last_name"></span></label>
+                    <input type="text" name="last_name" value="">
+                </div>
+                <div class="input-group">
+                    <label>Civil Status: <span data-err="civil_status"></span></label>
+                    <select name="civil_status">
+                        <option value="">Select Status</option>
+                        <option>Single</option>
+                            <option>Married</option>
+                            <option>Separated</option>
+                            <option>Divorced</option>
+                            <option>Widowed</option>
+                            <option>Live-in</option>
+                    </select>
+                </div>
+                <div class="input-group">
+                    <label>Sex: <span data-err="sex"></span></label>
+                    <div class="pill-group">
+                        <input type="radio" name="sex" value="Male" id="sex_male">
+                        <label for="sex_male">Male</label>
+                        <input type="radio" name="sex" value="Female" id="sex_female">
+                        <label for="sex_female">Female</label>
+                    </div>
+                </div>
+                <div class="input-group">
+                    <label>Date of Birth: <span data-err="dob"></span></label>
+                    <input type="date" name="dob" id="dob" value="">
+                </div>
+                <div class="input-group">
+                    <label>Age:</label>
+                    <input type="text" name="age" id="age" readonly placeholder="Auto calculated" value="">
+                </div>
+                <div class="input-group">
+                    <label>Place of Birth: <span data-err="place_of_birth"></span></label>
+                    <input type="text" name="place_of_birth" value="">
+                </div>
+                <div class="input-group">
+                    <label>Contact No.:</label>
+                    <input type="tel" name="contact_no" id="contact_no" placeholder="09XXXXXXXXX" maxlength="11" value="">
+                    <span data-err-msg="contact_no"></span>
+                </div>
+                <div class="input-group">
+                    <label>Religion: <span data-err="religion"></span></label>
+                    <input type="text" name="religion" value="">
+                </div>
+                <div class="input-group">
+                    <label>Occupation: <span data-err="employment_status"></span></label>
+                    <select name="employment_status">
+                        <option value="">Select Status</option>
+                        <option>Employed</option>
+                            <option>Unemployed</option>
+                            <option>Self-employed</option>
+                            <option>Student</option>
+                            <option>Retired</option>
+                            <option>Homemaker</option>
+                            <option>Part-time</option>
+                    </select>
+                </div>
+                <div class="input-group">
+                    <label>Educational Attainment: <span data-err="educational_attainment"></span></label>
+                    <select name="educational_attainment">
+                        <option value="">Select Status</option>
+                        <option>Elementary</option>
+                            <option>High school</option>
+                            <option>Senior high school</option>
+                            <option>College / Undergraduate</option>
+                            <option>College Graduate</option>
+                            <option>No formal education</option>
+                            <option>Vocational / Technical</option>
+                    </select>
+                </div>
+            </div>
+
+            <div class="address-section section-box">
+                <div class="section-label">Address</div>
+                <h3>Current Address</h3>
+                <div class="inline-row">
+                    <label>Residence Type: <span data-err="current_residence_type"></span></label>
+                    <div class="pill-group">
+                        <input type="radio" name="current_residence_type" value="Boarding House" id="res_boarding">
+                        <label for="res_boarding">Boarding House</label>
+                        <input type="radio" name="current_residence_type" value="Own House" id="res_own">
+                        <label for="res_own">Own House</label>
+                    </div>
+                </div>
+                <div class="form-grid">
+                    <div class="input-group">
+                        <select name="current_street">
+                            <option value="">Select Street</option>
+                            <option>Del Pilar st.</option>
+                            <option>National Road</option>
+                            <option>Rizal st.</option>
+                            <option>P. Viana st.</option>
+                            <option>San Jose st.</option>
+                            <option>Mercene st.</option>
+                        </select>
+                        <small class="sub-label">Street <span data-err="current_street"></span></small>
+                    </div>
+                    <div class="input-group">
+                        <select name="current_barangay">
+                            <option value="">Select Barangay</option>
+                            <option>Poblacion 3</option>
+                        </select>
+                        <small class="sub-label">Barangay <span data-err="current_barangay"></span></small>
+                    </div>
+                    <div class="input-group">
+                        <select name="current_municipality"><option>Mamburao</option></select>
+                        <small class="sub-label">Municipality</small>
+                    </div>
+                    <div class="input-group">
+                        <select name="current_province"><option>Occidental Mindoro</option></select>
+                        <small class="sub-label">Province</small>
+                    </div>
+                </div>
+
+                <h3>Permanent Address</h3>
+                <div class="form-grid">
+                    <div class="input-group">
+                        <select name="permanent_street">
+                            <option value="">Select Street</option>
+                            <option>Del Pilar st.</option>
+                            <option>National Road</option>
+                            <option>Rizal st.</option>
+                            <option>P. Viana st.</option>
+                            <option>San Jose st.</option>
+                            <option>Mercene st.</option>
+                        </select>
+                        <small class="sub-label">Street <span data-err="permanent_street"></span></small>
+                    </div>
+                    <div class="input-group">
+                        <select name="permanent_barangay">
+                            <option value="">Select Barangay</option>
+                            <option>Poblacion 3</option>
+                        </select>
+                        <small class="sub-label">Barangay <span data-err="permanent_barangay"></span></small>
+                    </div>
+                    <div class="input-group">
+                        <select name="permanent_municipality"><option>Mamburao</option></select>
+                        <small class="sub-label">Municipality</small>
+                    </div>
+                    <div class="input-group">
+                        <select name="permanent_province"><option>Occidental Mindoro</option></select>
+                        <small class="sub-label">Province</small>
+                    </div>
+                </div>
+            </div>
+
+            <div id="maternal-health-section" class="maternal-section section-box" style="display: none;">
+                <div class="section-label">Maternal Health Status</div>
+                <div class="input-row">
+                    <label>Family Planning: <span data-err="family_planning"></span></label>
+                    <div class="pill-group">
+                        <input type="radio" name="family_planning" value="Contraceptive Method" id="fp_contra">
+                        <label for="fp_contra">Contraceptive Method</label>
+                        <input type="radio" name="family_planning" value="None" id="fp_none">
+                        <label for="fp_none">None</label>
+                    </div>
+                </div>
+                <div class="input-row">
+                    <label>Pregnancy Status: <span data-err="pregnancy_status"></span></label>
+                    <div class="pill-group">
+                        <input type="radio" name="pregnancy_status" value="Pregnant" id="ps_preg">
+                        <label for="ps_preg">Pregnant</label>
+                        <input type="radio" name="pregnancy_status" value="Delivered and Breastfeeding" id="ps_breast">
+                        <label for="ps_breast">Delivered / Breastfeeding</label>
+                        <input type="radio" name="pregnancy_status" value="None" id="ps_none">
+                        <label for="ps_none">None</label>
+                    </div>
+                </div>
+                <div id="breastfeeding-group" class="input-row" style="display: none;">
+                    <label>Breastfeeding Type (0-12mos Infant): <span data-err="breastfeeding_type"></span></label>
+                    <div class="pill-group">
+                        <input type="radio" name="breastfeeding_type" value="Exclusive breastfeeding" id="bf_ex">
+                        <label for="bf_ex">Exclusive Breastfeeding</label>
+                        <input type="radio" name="breastfeeding_type" value="Formula feeding" id="bf_for">
+                        <label for="bf_for">Formula Feeding</label>
+                        <input type="radio" name="breastfeeding_type" value="Mixed feeding" id="bf_mix">
+                        <label for="bf_mix">Mixed Feeding</label>
+                    </div>
+                </div>
+            </div>
+
+            <div id="pwd-section" class="pwd-section section-box">
+                <div class="section-label">Person with Disability (PWD)</div>
+                <div class="input-row">
+                    <label>Are you a Person with Disability (PWD)? <span data-err="is_pwd"></span></label>
+                    <div class="pill-group">
+                        <input type="radio" name="is_pwd" value="Yes" id="pwd_yes">
+                        <label for="pwd_yes">Yes</label>
+                        <input type="radio" name="is_pwd" value="No" id="pwd_no">
+                        <label for="pwd_no">No</label>
+                    </div>
+                </div>
+                <div id="pwd-details-group" class="input-row" style="display: none;">
+                    <label>Type / Details of Disability: <span style="color:red">*</span></label>
+                    <input type="text" name="pwd_details" id="pwd_details" maxlength="255" placeholder="e.g. Visual impairment, Hearing impairment, Orthopedic / Physical">
+                    <span data-err-msg="pwd_details"></span>
+                </div>
+            </div>
+
+            <div class="household-section section-box">
+                <div class="section-label">Household Information</div>
+                <div class="form-grid">
+                    <div class="input-group">
+                        <label>Toilet Type: <span data-err="toilet_type"></span></label>
+                        <div class="pill-group">
+                            <input type="radio" name="toilet_type" value="Water sealed" id="tt_water">
+                            <label for="tt_water">Water Sealed</label>
+                            <input type="radio" name="toilet_type" value="Open pit" id="tt_pit">
+                            <label for="tt_pit">Open Pit</label>
+                        </div>
+                    </div>
+                    <div class="input-group">
+                        <label>Water Source: <span data-err="water_source"></span></label>
+                        <div class="pill-group">
+                            <input type="radio" name="water_source" value="Community piped" id="ws_piped">
+                            <label for="ws_piped">Community Piped</label>
+                            <input type="radio" name="water_source" value="Well" id="ws_well">
+                            <label for="ws_well">Well</label>
+                            <input type="radio" name="water_source" value="Spring" id="ws_spring">
+                            <label for="ws_spring">Spring</label>
+                        </div>
+                    </div>
+                    <div class="input-group">
+                        <label>Using Iodized Salt: <span data-err="iodized_salt"></span></label>
+                        <div class="pill-group">
+                            <input type="radio" name="iodized_salt" value="Yes" id="salt_y">
+                            <label for="salt_y">Yes</label>
+                            <input type="radio" name="iodized_salt" value="No" id="salt_n">
+                            <label for="salt_n">No</label>
+                        </div>
+                    </div>
+                    <div class="input-group">
+                        <label>Using Iron Fortified Rice: <span data-err="iron_fortified_rice"></span></label>
+                        <div class="pill-group">
+                            <input type="radio" name="iron_fortified_rice" value="Yes" id="rice_y">
+                            <label for="rice_y">Yes</label>
+                            <input type="radio" name="iron_fortified_rice" value="No" id="rice_n">
+                            <label for="rice_n">No</label>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="upload-section section-box" id="upload-container">
+                <label>Upload your ID picture: <span data-err="id_picture"></span></label>
+                <div class="upload-box">
+                    <input type="file" name="id_picture" id="id_picture" accept=".jpg,.jpeg,.png">
+                    <label for="id_picture" id="upload-label">
+                        <span class="upload-icon">⬆</span> <span id="upload-text">Upload ID</span>
+                        <small id="upload-status">Supports: JPG, JPEG, and PNG</small>
+                    </label>
+                </div>
+            </div>
+
+            <div class="footer-actions">
+                <a href="login.html" class="btn btn-back">← Back</a>
+                <button type="submit" class="btn btn-next">Next →</button>
+            </div>
+        </form>
+    </div>
+</div>
+<script>
+    // Port of the POST handler at the top of register_details.php
+    (function () {
+        const form = document.querySelector('form');
+        const required = ['first_name', 'last_name', 'civil_status', 'sex', 'dob', 'place_of_birth', 'contact_no', 'religion', 'employment_status', 'educational_attainment', 'current_residence_type', 'current_street', 'current_barangay', 'current_municipality', 'current_province', 'permanent_street', 'permanent_barangay', 'permanent_municipality', 'permanent_province', 'toilet_type', 'water_source', 'iodized_salt', 'iron_fortified_rice'];
+
+        function showErrors(errors) {
+            document.querySelectorAll('[data-err]').forEach(function (el) {
+                el.innerHTML = errors[el.dataset.err] ? '<span style="color:red">*</span>' : '';
+            });
+            document.querySelectorAll('[data-err-msg]').forEach(function (el) {
+                const msg = errors[el.dataset.errMsg];
+                el.innerHTML = msg ? '<small class="error-msg">' + EK.esc(msg) + '</small>' : '';
+            });
+        }
+
+        form.addEventListener('submit', async function (e) {
+            e.preventDefault();
+            const fd = new FormData(form);
+            const val = function (k) { return String(fd.get(k) ?? ''); };
+            const errors = {};
+
+            required.forEach(function (f) { if (val(f).trim() === '') errors[f] = 'Required.'; });
+            if (!/^09[0-9]{9}$/.test(val('contact_no').trim())) errors.contact_no = 'Must start with 09 and be 11 digits.';
+
+            if (val('sex') === 'Female') {
+                if (!val('family_planning')) errors.family_planning = 'Required.';
+                if (!val('pregnancy_status')) errors.pregnancy_status = 'Required.';
+                if (val('pregnancy_status') === 'Delivered and Breastfeeding' && !val('breastfeeding_type')) errors.breastfeeding_type = 'Required.';
+            }
+
+            // PWD Validation
+            if (val('is_pwd') !== 'Yes' && val('is_pwd') !== 'No') errors.is_pwd = 'Required.';
+            else if (val('is_pwd') === 'Yes' && val('pwd_details').trim() === '') errors.pwd_details = 'Please specify the type or details of your disability.';
+
+            const file = document.getElementById('id_picture').files[0];
+            if (!file) errors.id_picture = 'ID picture required.';
+
+            if (Object.keys(errors).length) {
+                showErrors(errors);
+                window.scrollTo(0, 0);
+                return;
+            }
+            showErrors({});
+
+            // Save the ID picture to temporary storage (was sys_get_temp_dir())
+            try {
+                const ext = (file.name.split('.').pop() || 'png');
+                const res = await fetch('/api/register-upload', {
+                    method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ ext: ext })
+                });
+                const up = await res.json();
+                if (!up.ok) throw new Error(up.error);
+                const { error } = await EK.sb.storage.from('uploads').uploadToSignedUrl(up.path, up.token, file, { contentType: file.type || undefined });
+                if (error) throw error;
+
+                const data = {};
+                fd.forEach(function (v, k) { if (k !== 'id_picture') data[k] = v; });
+                sessionStorage.setItem('ek_temp_reg_data', JSON.stringify(data));
+                sessionStorage.setItem('ek_temp_id_picture', up.path);
+                window.location.href = 'create_account.html';
+            } catch (err) {
+                showErrors({ id_picture: 'Failed to process uploaded file temporary path.' });
+                window.scrollTo(0, 0);
+            }
+        });
+
+        EK.reveal();
+    })();
+</script>
+</body>
+</html>

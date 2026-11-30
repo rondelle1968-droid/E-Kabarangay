@@ -1,0 +1,117 @@
+<!DOCTYPE html>
+<html lang="en" class="ek-loading">
+<head>
+    <style>html.ek-loading body{visibility:hidden}</style>
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+    <script src="/api/config"></script>
+    <script src="js/ek.js"></script>
+    <script src="js/ek-dialog.js"></script>
+    <meta charset="UTF-8">  
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Profile | E-Kabarangay</title>
+    <link rel="stylesheet" href="profile-style.css">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css">
+    <style>
+
+        .success-message {
+            background-color: #28a745 !important;
+            color: #ffffff !important;
+            padding: 15px !important;
+            border-radius: 10px !important;
+            margin-bottom: 20px !important;
+            text-align: center !important;
+            font-weight: bold !important;
+            display: block !important;
+            transition: opacity 0.5s ease;
+            box-shadow: 0 4px 6px rgba(0,0,0,0.2);
+            border: none !important;
+        }
+    </style>
+    <link rel="stylesheet" href="responsive.css">
+</head>
+<body>
+    <div class="profile-page">
+        <header class="profile-header">
+            <div class="logo-title">
+                <img src="BHPS logo.png" alt="Logo" class="profile-logo">
+                <h1>PROFILE</h1>
+            </div>
+            <a href="dashboard.html" class="back-btn">
+                <i class="fas fa-arrow-left"></i> Back
+            </a>
+        </header>
+
+        <main class="profile-content">
+            <div class="profile-card">
+                <template id="ek-success-tpl">
+                    <div id="success-alert" class="success-message"></div>
+                </template>
+                
+                <div class="avatar-container">
+
+                    <img data-ek="avatar" alt="User Avatar" class="user-avatar">
+                </div>
+                <h2 class="user-name" data-ek="fullname"></h2>
+                <p class="user-email" id="ek-email"></p>
+
+                <div class="action-list">
+                    <a href="Update_Personal_Profile.html" class="action-item">
+                        <span class="action-icon" aria-hidden="true"><i class="fas fa-user-pen"></i></span>
+                        <span>Update Personal Profile</span>
+                        <i class="fas fa-chevron-right"></i>
+                    </a>
+                    <a href="change_password.html" class="action-item">
+                        <span class="action-icon" aria-hidden="true"><i class="fas fa-lock"></i></span>
+                        <span>Change Password</span>
+                        <i class="fas fa-chevron-right"></i>
+                    </a>
+                    <a href="change_id_picture.html" class="action-item">
+                        <span class="action-icon" aria-hidden="true"><i class="fas fa-id-badge"></i></span>
+                        <span>Change ID Picture</span>
+                        <i class="fas fa-chevron-right"></i>
+                    </a>
+                </div>
+
+                <div class="logout-container">
+                    <a href="logout.html" class="logout-btn"><i class="fas fa-right-from-bracket"></i> Log out</a>
+                </div>
+            </div>
+        </main>
+    </div>
+
+    <script>
+        document.addEventListener('DOMContentLoaded', function() {
+            const alertBox = document.getElementById('success-alert');
+            if (alertBox) {
+                setTimeout(function() {
+                    alertBox.style.opacity = '0';
+                    setTimeout(function() {
+                        alertBox.style.display = 'none';
+                    }, 500); 
+                }, 2000); 
+            }
+        });
+    </script>
+    <script>
+        // Port of profile.php
+        EK.run(async function () {
+            const account = await EK.requireLogin();
+            const user = await EK.residentHeader(account, 'first_name, last_name, id_picture');
+            document.getElementById('ek-email').textContent = account.email;
+
+            const successMessage = new URLSearchParams(location.search).has('updated') ? EK.flash('update_success') : null;
+            EK.showTemplate('ek-success-tpl', !!successMessage);
+            const alertBox = document.getElementById('success-alert');
+            if (alertBox) {
+                alertBox.textContent = successMessage;
+                setTimeout(function() {
+                    alertBox.style.opacity = '0';
+                    setTimeout(function() {
+                        alertBox.style.display = 'none';
+                    }, 500);
+                }, 2000);
+            }
+        });
+    </script>
+</body>
+</html>

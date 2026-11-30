@@ -1,0 +1,134 @@
+<!DOCTYPE html>
+<html lang="en" class="ek-loading">
+<head>
+    <style>html.ek-loading body{visibility:hidden}</style>
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+    <script src="/api/config"></script>
+    <script src="js/ek.js"></script>
+    <script src="js/ek-dialog.js"></script>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Barangay Hotline | E-Kabarangay</title>
+    <link rel="stylesheet" href="dashboard-style.css">
+    <link rel="stylesheet" href="resident-ui.css">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css">
+    <style>
+        .banner-nav .nav-item.active {
+            background-color: rgba(0, 0, 0, 0.3) !important;
+            border-bottom: 3px solid white;
+            font-weight: bold;
+        }
+    </style>
+    <link rel="stylesheet" href="responsive.css">
+</head>
+<body class="ekr ekr-hotline">
+    <header class="dashboard-header">
+        <div class="user-welcome">
+            <div class="profile-img-container">
+                <a href="profile.html" class="avatar-link" title="View Profile" aria-label="View Profile"><img data-ek="avatar" alt="Profile"></a>
+                <a href="profile.html" class="edit-icon" title="Update Profile">✎</a>
+            </div>
+            <div class="welcome-text">
+                <p>Welcome back,</p>
+                <h1 data-ek="fullname"></h1>
+            </div>
+        </div>
+        
+        <div class="header-actions">
+            <a href="requests.html" class="btn-request" style="text-decoration: none;">Request</a>
+            <a href="notifications.html" class="notification-bell" style="text-decoration: none; color: white;">
+                <span class="bell-icon">🔔</span>
+                <span data-ek="unread-badge"></span>
+            </a>
+            <div class="ph-time">
+                <p>Philippine Standard Time:</p>
+                <span id="current-time"></span>
+            </div>
+        </div>
+    </header>
+
+    <section class="banner-section">
+        <div class="banner-content">
+            <div class="banner-text">
+                <h1>BARANGAY ONLINE SERVICES</h1>
+                <p>Your Barangay's digital partner!</p>
+            </div>
+            <img src="BHPS logo.png" alt="Logo" class="banner-logo">
+        </div>
+        <nav class="banner-nav">
+            <a href="dashboard.html" class="nav-item ">Dashboard</a>
+            <a href="ordinance.html" class="nav-item ">Ordinances</a>
+            <a href="barangay_hotline.html" class="nav-item active">Barangay Hotline</a>
+            <a href="about.html" class="nav-item ">About Us</a>
+        </nav>
+    </section>
+
+    <main class="hotline-container">
+        <div class="hotline-card">
+            <h2 class="main-heading">CONTACT INFORMATION</h2>
+            
+            <div class="hotline-grid">
+                <div class="hotline-item">
+                    <p class="agency-name">Municipal Disaster Risk Reduction and Management Office (MDRRMO)</p>
+                    <p class="phone-number">0977-337-9723</p>
+                </div>
+                <div class="hotline-item">
+                    <p class="agency-name">Bureau of Fire Protection (BFP)</p>
+                    <p class="phone-number">0915-832-4654</p>
+                </div>
+                <div class="hotline-item">
+                    <p class="agency-name">Armed Forces of the Philippines (AFP)</p>
+                    <p class="phone-number">0916-630-6292</p>
+                </div>
+                <div class="hotline-item">
+                    <p class="agency-name">Philippine National Police (PNP)</p>
+                    <p class="phone-number">0998-598-5839</p>
+                </div>
+                <div class="hotline-item">
+                    <p class="agency-name">Occidental Mindoro Provincial Hospital (OMPH)</p>
+                    <p class="phone-number">0917-568-9417</p>
+                </div>
+                <div class="hotline-item">
+                    <p class="agency-name">Municipal Health Center</p>
+                    <p class="phone-number">0956-478-1617</p>
+                </div>
+            </div>
+
+            <hr class="section-divider">
+
+            <div class="meta-section">
+                <h3>Email Address</h3>
+                <p class="meta-text" style="color: #0056b3; font-weight: 500;">ekabarangay@gmail.com</p>
+            </div>
+
+            <hr class="section-divider">
+
+            <div class="meta-section">
+                <h3>E-Kabarangay Office Address</h3>
+                <p class="meta-text">Barangay Hall, Barangay 3, Mamburao, Occidental Mindoro.</p>
+            </div>
+        </div>
+    </main>
+
+    <script>
+        function updateTime() {
+            const now = new Date();
+            document.getElementById('current-time').innerText = now.toLocaleString('en-US', { 
+                timeZone: 'Asia/Manila',
+                weekday: 'long', year: 'numeric', month: 'long', day: 'numeric',
+                hour: '2-digit', minute: '2-digit', second: '2-digit'
+            });
+        }
+        setInterval(updateTime, 1000);
+        updateTime();
+    </script>
+    <script>
+        // Session check + header data (was the PHP block at the top of the page)
+        EK.run(async function () {
+            const account = await EK.requireLogin();
+            await EK.residentHeader(account);
+        });
+    </script>
+    <script src="js/ai-widget.js"></script>
+</body>
+</html>
