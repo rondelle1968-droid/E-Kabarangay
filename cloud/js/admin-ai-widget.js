@@ -57,6 +57,7 @@
     + '    <div class="ek-aai-av"><i class="fas fa-robot"></i></div>'
     + '    <div><strong>Barangay AI Assistant</strong><small>Admin</small></div>'
     + '    <div class="ek-aai-actions">'
+    + '      <button type="button" data-aai="officials" title="Barangay Officials"><i class="fas fa-users"></i></button>'
     + '      <button type="button" data-aai="clear" title="Clear conversation"><i class="fas fa-rotate-left"></i></button>'
     + '      <a href="admin_ai.html" title="Open full page"><i class="fas fa-up-right-from-square"></i></a>'
     + '      <button type="button" data-aai="close" title="Close"><i class="fas fa-xmark"></i></button>'
@@ -81,12 +82,18 @@
       return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c];
     });
   }
-  // same formatting as admin_ai.html (text is escaped first)
+  // Markdown-lite formatting shared with admin_ai.html (text is escaped first)
   function format(text) {
     return esc(text).replace(/database/gi, 'Barangay')
-      .replace(/\*\*(.*?)\*\*/g, '<strong>$1</strong>')
-      .replace(/\*(.*?)\*/g, '<em>$1</em>')
+      .replace(/^\s*[\*\-]\s+/gm, '• ')                     // "* item" / "- item" bullets
+      .replace(/^#{1,6}\s*(.+)$/gm, '<b>$1</b>')             // headings
+      .replace(/\*\*(.+?)\*\*/g, '<strong>$1</strong>')
+      .replace(/(^|[^*])\*([^*\n]+)\*(?!\*)/g, '$1<em>$2</em>')
       .replace(/\n/g, '<br>');
+  }
+  // last turns sent to the server so follow-up questions ("sino sila?") work
+  function historyFor(list) {
+    return list.slice(-12).map(function (m) { return { role: m.role === 'user' ? 'user' : 'model', text: m.text }; });
   }
   function load() {
     try { return JSON.parse(sessionStorage.getItem(STORE)) || []; } catch (e) { return []; }
@@ -111,6 +118,16 @@
   fab.addEventListener('click', function () { setOpen(!panel.classList.contains('open')); });
   panel.querySelector('[data-aai="close"]').addEventListener('click', function () { setOpen(false); });
   panel.querySelector('[data-aai="clear"]').addEventListener('click', function () { save([]); render(); });
+  // Barangay Officials manager (js/admin-officials.js, loaded on first use)
+  panel.querySelector('[data-aai="officials"]').addEventListener('click', function () {
+    setOpen(false);
+    if (window.EKOfficials) { window.EKOfficials.open(); return; }
+    var s = document.createElement('script');
+    s.src = 'js/admin-officials.js';
+    s.onload = function () { window.EKOfficials.open(); };
+    s.onerror = function () { alert('Could not open the Barangay Officials manager.'); };
+    document.head.appendChild(s);
+  });
 
   input.addEventListener('input', function () { this.style.height = 'auto'; this.style.height = this.scrollHeight + 'px'; });
   input.addEventListener('keydown', function (e) {
@@ -120,11 +137,12 @@
     e.preventDefault();
     var text = input.value.trim();
     if (!text) return;
+    var history = historyFor(load());
     push('user', text);
     input.value = '';
     input.style.height = 'auto';
     typing.style.display = 'block';
-    EK.api('/api/admin-ai', { message: text })
+    EK.api('/api/admin-ai', { message: text, history: history })
       .then(function (res) { return res.json(); })
       .then(function (data) { push('assistant', data.response || 'Pasensya na, walang sagot mula sa AI.'); })
       .catch(function () { push('assistant', 'Pasensya na, nagkaroon ng error sa pagkonekta sa AI.'); })

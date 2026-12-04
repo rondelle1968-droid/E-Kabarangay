@@ -18,8 +18,23 @@
             border-bottom: 3px solid white;
             font-weight: bold;
         }
+        .officials-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(220px, 100%), 1fr)); gap: 14px; }
+        .officials-group { grid-column: 1 / -1; margin: 10px 0 0; font-size: .9rem; font-weight: 700; color: #1545a2; text-transform: uppercase; letter-spacing: .6px; display: flex; align-items: center; gap: 8px; }
+        .officials-group:first-child { margin-top: 0; }
+        .official-card { display: flex; align-items: center; gap: 14px; padding: 16px; border: 1px solid #e2e8f0; border-radius: 12px; background: #fff; }
+        .official-card.is-loading { color: #64748b; }
+        .official-card.is-head { grid-column: 1 / -1; background: linear-gradient(135deg, #1545a2 0%, #0b2a66 100%); border-color: transparent; color: #fff; }
+        .official-avatar { flex: 0 0 48px; height: 48px; border-radius: 50%; display: flex; align-items: center; justify-content: center; background: #e8f0fe; color: #1545a2; font-size: 1.1rem; }
+        .official-card.is-head .official-avatar { background: rgba(255,255,255,.15); color: #ffc107; flex-basis: 58px; height: 58px; font-size: 1.4rem; }
+        .official-name { margin: 0; font-weight: 700; font-size: 1rem; color: #0f172a; }
+        .official-pos { margin: 2px 0 0; font-size: .82rem; font-weight: 600; color: #1545a2; text-transform: uppercase; letter-spacing: .4px; }
+        .official-com { margin: 2px 0 0; font-size: .82rem; color: #64748b; }
+        .official-card.is-head .official-name { color: #fff; font-size: 1.15rem; }
+        .official-card.is-head .official-pos, .official-card.is-head .official-com { color: rgba(255,255,255,.85); }
     </style>
     <link rel="stylesheet" href="responsive.css">
+    <link rel="icon" type="image/png" href="favicon.png">
+    <link rel="apple-touch-icon" href="apple-touch-icon.png">
 </head>
 <body class="ekr ekr-about">
     <header class="dashboard-header">
@@ -115,6 +130,127 @@
             </div>
         </div>
 
+        <div class="about-card">
+            <h2 class="about-title">Barangay 3 Officials</h2>
+            <p class="about-text" style="margin-top:0">The elected and appointed officials of Barangay 3, Mamburao, Occidental Mindoro who serve our community.</p>
+            <div class="officials-grid" id="ek-officials">
+                <div class="official-card is-loading">Loading officials...</div>
+            </div>
+        </div>
+
+        <div class="about-card">
+            <h2 class="about-title">What You Can Do in E-Kabarangay</h2>
+            <div class="why-choose-grid">
+                <div class="feature-card">
+                    <div class="feature-icon"><i class="fas fa-user-plus"></i></div>
+                    <h3 class="feature-title">Online Registration</h3>
+                    <p class="feature-desc">Create your resident account online with your personal, address, household and health details plus an ID picture. The barangay admin reviews and validates every new account to keep records accurate and secure.</p>
+                </div>
+                <div class="feature-card">
+                    <div class="feature-icon"><i class="fas fa-id-card"></i></div>
+                    <h3 class="feature-title">Resident Dashboard &amp; Profile</h3>
+                    <p class="feature-desc">See your personal information, address, household information, PWD status, and maternal health status (for women) in one place. Update your profile, change your ID picture, and change your password anytime.</p>
+                </div>
+                <div class="feature-card">
+                    <div class="feature-icon"><i class="fas fa-file-signature"></i></div>
+                    <h3 class="feature-title">Online Document Requests</h3>
+                    <p class="feature-desc">Request a <b>Barangay Clearance</b>, <b>Barangay Certificate</b>, <b>Certificate of Indigency</b>, or <b>Certificate of Residency</b> online — no need to line up at the barangay hall just to file a request.</p>
+                </div>
+                <div class="feature-card">
+                    <div class="feature-icon"><i class="fas fa-list-check"></i></div>
+                    <h3 class="feature-title">Request Tracking &amp; Archive</h3>
+                    <p class="feature-desc">Follow the status of every request (Pending, Approved, or Declined) in real time, and archive old requests to keep your list tidy.</p>
+                </div>
+                <div class="feature-card">
+                    <div class="feature-icon"><i class="fas fa-bell"></i></div>
+                    <h3 class="feature-title">Notifications</h3>
+                    <p class="feature-desc">The bell icon alerts you when your account is validated, when your document request is approved or declined, and when the barangay sends you an update.</p>
+                </div>
+                <div class="feature-card">
+                    <div class="feature-icon"><i class="fas fa-bullhorn"></i></div>
+                    <h3 class="feature-title">Announcements &amp; Comments</h3>
+                    <p class="feature-desc">Read official barangay announcements with photos and videos, and join the conversation by commenting and replying directly to posts.</p>
+                </div>
+                <div class="feature-card">
+                    <div class="feature-icon"><i class="fas fa-scale-balanced"></i></div>
+                    <h3 class="feature-title">Barangay Ordinances</h3>
+                    <p class="feature-desc">View the official scanned copies of the ordinances of Barangay 3 — on public drinking, curfew for minors, videoke and noise, and more.</p>
+                </div>
+                <div class="feature-card">
+                    <div class="feature-icon"><i class="fas fa-phone-volume"></i></div>
+                    <h3 class="feature-title">Barangay Hotline</h3>
+                    <p class="feature-desc">Emergency numbers in one tap: MDRRMO, Bureau of Fire Protection, PNP, AFP, the Provincial Hospital, and the Municipal Health Center.</p>
+                </div>
+                <div class="feature-card">
+                    <div class="feature-icon"><i class="fas fa-robot"></i></div>
+                    <h3 class="feature-title">E-Kabarangay AI Gabay</h3>
+                    <p class="feature-desc">An AI assistant available 24/7 that answers questions in English, Filipino or Taglish about barangay ordinances, laws, resident rights, services, and the barangay officials.</p>
+                </div>
+                <div class="feature-card">
+                    <div class="feature-icon"><i class="fas fa-heart-pulse"></i></div>
+                    <h3 class="feature-title">Health &amp; Inclusion Profiling</h3>
+                    <p class="feature-desc">Records on PWD (Persons with Disability), pregnancy, breastfeeding, family planning, water source, sanitation, and nutrition help the barangay plan health programs and assistance for those who need it most.</p>
+                </div>
+            </div>
+        </div>
+
+        <div class="about-card">
+            <h2 class="about-title">How the Barangay Serves You Behind the Scenes</h2>
+            <div class="why-choose-grid">
+                <div class="feature-card">
+                    <div class="feature-icon"><i class="fas fa-chart-pie"></i></div>
+                    <h3 class="feature-title">Data-Driven Planning</h3>
+                    <p class="feature-desc">An admin dashboard with population charts, a population pyramid, and health, PWD, employment, education and sanitation summaries guides barangay decisions.</p>
+                </div>
+                <div class="feature-card">
+                    <div class="feature-icon"><i class="fas fa-house-user"></i></div>
+                    <h3 class="feature-title">Master List, Households &amp; Families</h3>
+                    <p class="feature-desc">A complete master list of residents, organized into households and family groups, keeps the barangay census up to date.</p>
+                </div>
+                <div class="feature-card">
+                    <div class="feature-icon"><i class="fas fa-print"></i></div>
+                    <h3 class="feature-title">Faster Document Processing</h3>
+                    <p class="feature-desc">Requests are reviewed, approved, and printed as official documents signed by the Punong Barangay — ready for you to claim at the barangay hall.</p>
+                </div>
+                <div class="feature-card">
+                    <div class="feature-icon"><i class="fas fa-magnifying-glass-chart"></i></div>
+                    <h3 class="feature-title">Tracking &amp; Accountability</h3>
+                    <p class="feature-desc">Every profile change and document transaction is recorded in an audit trail, so records are transparent and protected from misuse.</p>
+                </div>
+                <div class="feature-card">
+                    <div class="feature-icon"><i class="fas fa-database"></i></div>
+                    <h3 class="feature-title">Secure Backups</h3>
+                    <p class="feature-desc">Automatic daily backups to the cloud and to the barangay computer, with restore capability, keep your records safe even if something goes wrong.</p>
+                </div>
+                <div class="feature-card">
+                    <div class="feature-icon"><i class="fas fa-brain"></i></div>
+                    <h3 class="feature-title">AI-Assisted Administration</h3>
+                    <p class="feature-desc">Barangay staff use an AI assistant to quickly answer questions about the records — such as the number of senior citizens or PWDs — so help reaches residents faster.</p>
+                </div>
+            </div>
+        </div>
+
+        <div class="about-card">
+            <h2 class="about-title">Contact Us</h2>
+            <div class="why-choose-grid">
+                <div class="feature-card">
+                    <div class="feature-icon"><i class="fas fa-location-dot"></i></div>
+                    <h3 class="feature-title">Barangay Hall</h3>
+                    <p class="feature-desc">Barangay 3, Mamburao, Occidental Mindoro</p>
+                </div>
+                <div class="feature-card">
+                    <div class="feature-icon"><i class="fas fa-envelope"></i></div>
+                    <h3 class="feature-title">Email</h3>
+                    <p class="feature-desc"><a href="mailto:ekabarangay@gmail.com">ekabarangay@gmail.com</a></p>
+                </div>
+                <div class="feature-card">
+                    <div class="feature-icon"><i class="fas fa-file-shield"></i></div>
+                    <h3 class="feature-title">Your Privacy</h3>
+                    <p class="feature-desc">Read our <a href="privacy.html">Privacy Policy</a> and <a href="terms.html">Terms of Use</a>. Your data is protected under the Data Privacy Act of 2012 (RA 10173).</p>
+                </div>
+            </div>
+        </div>
+
         <div class="about-card about-cta" style="text-align: center;">
             <h2 class="about-title" style="border-left: none; text-align: center;">Join the Digital Transformation</h2>
             <p class="about-text" style="text-align: center; max-width: 700px; margin: 0 auto;">
@@ -143,7 +279,45 @@
         EK.run(async function () {
             const account = await EK.requireLogin();
             await EK.residentHeader(account);
+            loadOfficials();
         });
+
+        // Barangay Officials (managed by the admin: AI Assistance -> Barangay Officials)
+        async function loadOfficials() {
+            const box = document.getElementById('ek-officials');
+            let list = [];
+            try {
+                const { data, error } = await EK.sb.from('barangay_officials')
+                    .select('position, full_name, committee').order('sort_order').order('id');
+                if (!error && data) list = data;
+            } catch (e) { /* table not created yet */ }
+            if (!list.length) list = [{ position: 'Punong Barangay', full_name: 'Hon. Glenda V. Tacdol' }];
+            // Grouped: Sangguniang Barangay, Barangay Staff, Sangguniang Kabataan
+            const groups = [
+                { title: 'Sangguniang Barangay', icon: 'fa-landmark', items: [] },
+                { title: 'Barangay Staff', icon: 'fa-briefcase', items: [] },
+                { title: 'Sangguniang Kabataan (SK)', icon: 'fa-people-group', items: [] }
+            ];
+            list.forEach(function (o) {
+                const p = String(o.position || '');
+                if (/^\s*sk\b|kabataan/i.test(p)) groups[2].items.push(o);
+                else if (/punong|kagawad|captain|kapitan/i.test(p)) groups[0].items.push(o);
+                else groups[1].items.push(o);
+            });
+            const card = function (o) {
+                const head = /punong barangay|barangay captain|kapitan|sk chair/i.test(o.position);
+                return '<div class="official-card' + (head ? ' is-head' : '') + '">'
+                    + '<div class="official-avatar"><i class="fas ' + (head ? 'fa-star' : 'fa-user-tie') + '"></i></div>'
+                    + '<div><p class="official-name">' + EK.esc(o.full_name) + '</p>'
+                    + '<p class="official-pos">' + EK.esc(o.position) + '</p>'
+                    + (o.committee ? '<p class="official-com">' + EK.esc(o.committee) + '</p>' : '')
+                    + '</div></div>';
+            };
+            box.innerHTML = groups.filter(function (g) { return g.items.length; }).map(function (g) {
+                return '<h3 class="officials-group"><i class="fas ' + g.icon + '"></i> ' + g.title + '</h3>'
+                    + g.items.map(card).join('');
+            }).join('');
+        }
     </script>
     <script src="js/ai-widget.js"></script>
 </body>

@@ -1,18 +1,29 @@
-// E-Kabarangay database backup (runs on the barangay PC, not on Vercel).
+// E-Kabarangay database backup — laptop side (not Vercel).
 //
-//   Full backup         -> C:\E-kabarangay_Backup\Full Backup\ekabarangay_full_<date>_<time>.json
-//   Incremental backup  -> C:\E-kabarangay_Backup\Incremental Backup\ekabarangay_incremental_<date>_<time>.json
+// Every backup is saved to TWO destinations and each one is recorded in Backup Logs:
+//   1. Local Laptop  C:\E-kabarangay_Backup\Full Backup\E-Kabarangay_Full Backup_<date>_<time>.json
+//                    C:\E-kabarangay_Backup\Incremental Backup\E-Kabarangay Incremental_Backup_<date>_<time>.json
+//   2. Cloud         Supabase Storage, private bucket "backups" (full/ and incremental/)
+// Dates/times in file names are Philippine Time (UTC+8).
 //
-// Every backup also refreshes a small state file (row fingerprints of the last
-// backup) so the next incremental backup contains only rows that were added,
-// changed or deleted since then.
+// A small state file (row fingerprints of the last backup) lets the next incremental
+// backup contain only rows added, changed or deleted since then.
+// Log rows that cannot be sent (no internet) wait in .state\pending-logs.json and
+// are sent with the next backup or when the service starts.
 //
 // Credentials come from cloud/.env.local (SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY).
 import { createClient } from '@supabase/supabase-js';
-import { createHash } from 'node:crypto';
+import { randomUUID } from 'node:crypto';
 import { promises as fs, readFileSync, existsSync } from 'node:fs';
+import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import {
+  BackupError, backupBaseName, buildFullDoc, buildIncrementalDoc, cloudLocation, errText,
+  fingerprints, insertLogs, snapshotDatabase, triggerLabel, uploadToCloud,
+} from './backup-core.mjs';
+
+export { BackupError };
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 export const CLOUD_DIR = path.resolve(HERE, '..', '..');
@@ -35,11 +46,12 @@ loadEnvFile(path.join(CLOUD_DIR, '.env'));
 export const BACKUP_ROOT = process.env.EK_BACKUP_ROOT || 'C:\\E-kabarangay_Backup';
 export const FULL_DIR = path.join(BACKUP_ROOT, 'Full Backup');
 export const INCREMENTAL_DIR = path.join(BACKUP_ROOT, 'Incremental Backup');
+const LOCAL_DIR = { Full: FULL_DIR, Incremental: INCREMENTAL_DIR };
 const STATE_DIR = path.join(BACKUP_ROOT, '.state');
 const STATE_FILE = path.join(STATE_DIR, 'last-backup-state.json');
+const PENDING_LOGS_FILE = path.join(STATE_DIR, 'pending-logs.json');
 const LOG_FILE = path.join(BACKUP_ROOT, 'backup.log');
-
-const PAGE_SIZE = 1000;
+const MACHINE = os.hostname();
 
 export function supabaseAdmin() {
   const url = process.env.SUPABASE_URL;
@@ -50,11 +62,8 @@ export function supabaseAdmin() {
   return createClient(url, key, { auth: { persistSession: false, autoRefreshToken: false } });
 }
 
-export class BackupError extends Error {}
-
 // ---------- folders, logging ----------
 
-// Creates the folder (and parents) and checks that files can be written there.
 export async function ensureWritableDir(dir) {
   try {
     await fs.mkdir(dir, { recursive: true });
@@ -85,7 +94,7 @@ function describeFsError(e) {
     case 'EROFS': return 'the drive is read-only';
     case 'ENOENT': return 'the drive or path does not exist';
     case 'ENOTDIR': return 'a file with that name is in the way';
-    default: return e && e.message ? e.message : String(e);
+    default: return errText(e);
   }
 }
 
@@ -110,62 +119,32 @@ async function writeFileAtomic(file, text) {
   }
 }
 
-// ---------- reading the database ----------
-
-async function listTables(db) {
-  const { data, error } = await db.rpc('ek_backup_catalog');
-  if (error) throw new BackupError('Cannot list database tables: ' + error.message);
-  if (!data || !data.length) throw new BackupError('The database returned no tables to back up.');
-  return data.map((t) => ({ name: t.table_name, pk: t.pk_columns || [] }));
+async function uniqueLocalPath(dir, base) {
+  let file = path.join(dir, base + '.json');
+  for (let i = 2; existsSync(file); i++) file = path.join(dir, `${base}_${i}.json`);
+  return file;
 }
 
-async function readTable(db, table) {
-  const rows = [];
-  for (let from = 0; ; from += PAGE_SIZE) {
-    let q = db.from(table.name).select('*').range(from, from + PAGE_SIZE - 1);
-    for (const col of table.pk) q = q.order(col, { ascending: true });
-    const { data, error } = await q;
-    if (error) throw new BackupError(`Cannot read table "${table.name}": ${error.message}`);
-    rows.push(...data);
-    if (data.length < PAGE_SIZE) break;
-  }
-  return rows;
-}
-
-export async function snapshotDatabase() {
-  const db = supabaseAdmin();
-  const tables = await listTables(db);
-  const out = [];
-  for (const t of tables) out.push({ ...t, rows: await readTable(db, t) });
-  return out;
-}
-
-// ---------- fingerprints for incremental backups ----------
-
-const sha1 = (s) => createHash('sha1').update(s).digest('hex');
-
-function stableStringify(v) {
-  if (v === null || typeof v !== 'object') return JSON.stringify(v);
-  if (Array.isArray(v)) return '[' + v.map(stableStringify).join(',') + ']';
-  return '{' + Object.keys(v).sort().map((k) => JSON.stringify(k) + ':' + stableStringify(v[k])).join(',') + '}';
-}
-
-// Row key: primary key values, or (no primary key) the row's own hash.
-function rowKey(table, row, hash) {
-  return table.pk.length ? JSON.stringify(table.pk.map((c) => row[c])) : 'h:' + hash;
-}
-
-function fingerprints(snapshot) {
-  const state = {};
-  for (const t of snapshot) {
-    const m = {};
-    for (const row of t.rows) {
-      const h = sha1(stableStringify(row));
-      m[rowKey(t, row, h)] = h;
+// Sends log rows to the Backup Logs table. Rows that cannot be sent are kept on disk
+// and retried next time, so offline runs still show up in Backup Logs later.
+export async function recordLogs(rows) {
+  let pending = [];
+  try { pending = JSON.parse(await fs.readFile(PENDING_LOGS_FILE, 'utf8')); } catch { /* none */ }
+  const all = [...pending, ...rows];
+  if (!all.length) return;
+  try {
+    await insertLogs(supabaseAdmin(), all);
+    if (pending.length) {
+      await fs.unlink(PENDING_LOGS_FILE).catch(() => {});
+      await log(`Sent ${pending.length} delayed Backup Log entr${pending.length === 1 ? 'y' : 'ies'}.`);
     }
-    state[t.name] = m;
+  } catch (e) {
+    try {
+      await fs.mkdir(STATE_DIR, { recursive: true });
+      await fs.writeFile(PENDING_LOGS_FILE, JSON.stringify(all));
+    } catch { /* nothing more we can do */ }
+    await log('WARNING: Backup Logs could not be updated now, will retry next time (' + errText(e) + ').');
   }
-  return state;
 }
 
 async function readState() {
@@ -180,92 +159,192 @@ async function readState() {
 
 // ---------- backups ----------
 
-function stamp(d = new Date()) {
-  // Philippine time (UTC+8) for the file name, e.g. 2026-11-30_170000
-  const p = new Date(d.getTime() + 8 * 3600 * 1000).toISOString();
-  return p.slice(0, 10) + '_' + p.slice(11, 19).replace(/:/g, '');
-}
-
-async function uniquePath(dir, base) {
-  let file = path.join(dir, base + '.json');
-  for (let i = 2; existsSync(file); i++) file = path.join(dir, `${base}_${i}.json`);
-  return file;
-}
-
-export async function runFullBackup({ trigger = 'manual' } = {}) {
-  await ensureAllDirs();
+async function runBackup(type, trigger, note = '') {
+  const runId = randomUUID();
   const createdAt = new Date();
-  const snapshot = await snapshotDatabase();
-  const file = await uniquePath(FULL_DIR, 'ekabarangay_full_' + stamp(createdAt));
-  const totalRows = snapshot.reduce((n, t) => n + t.rows.length, 0);
-  const doc = {
-    backup_type: 'full',
-    app: 'E-Kabarangay',
-    created_at: createdAt.toISOString(),
-    trigger,
-    source: process.env.SUPABASE_URL,
-    table_count: snapshot.length,
-    total_rows: totalRows,
-    tables: Object.fromEntries(snapshot.map((t) => [t.name, { primary_key: t.pk, row_count: t.rows.length, rows: t.rows }])),
-  };
-  await writeFileAtomic(file, JSON.stringify(doc, null, 2));
-  await saveState(snapshot, 'full', createdAt, file);
-  await log(`FULL backup OK (${trigger}): ${snapshot.length} tables, ${totalRows} rows -> ${file}`);
-  return { file, tables: snapshot.length, rows: totalRows };
-}
+  const baseName = backupBaseName(type, createdAt);
+  const common = { run_id: runId, backup_type: type, trigger: triggerLabel(trigger), machine: MACHINE, created_at: createdAt.toISOString() };
+  const localRow = (r) => ({ ...common, destination: 'Local Laptop', ...r });
+  const cloudRow = (r) => ({ ...common, destination: 'Cloud', ...r });
 
-export async function runIncrementalBackup({ trigger = 'scheduled' } = {}) {
-  await ensureAllDirs();
-  const createdAt = new Date();
-  const prev = await readState();
-  const snapshot = await snapshotDatabase();
-  const prevTables = (prev && prev.tables) || {};
-
-  const tables = {};
-  let changed = 0, deleted = 0;
-  for (const t of snapshot) {
-    const before = prevTables[t.name] || {};
-    const seen = new Set();
-    const upserted = [];
-    for (const row of t.rows) {
-      const h = sha1(stableStringify(row));
-      const k = rowKey(t, row, h);
-      seen.add(k);
-      if (before[k] !== h) upserted.push(row);
-    }
-    const removed = Object.keys(before).filter((k) => !seen.has(k)).map((k) => (k.startsWith('h:') ? { row_hash: k.slice(2) } : JSON.parse(k)));
-    if (upserted.length || removed.length) {
-      tables[t.name] = { primary_key: t.pk, upserted, deleted_keys: removed };
-      changed += upserted.length;
-      deleted += removed.length;
-    }
-  }
-  // tables that no longer exist
-  for (const name of Object.keys(prevTables)) {
-    if (!snapshot.some((t) => t.name === name)) tables[name] = { table_dropped: true };
+  // 1. Read the database
+  let db, snapshot, prev = null;
+  try {
+    db = supabaseAdmin();
+    if (type === 'Incremental') prev = await readState();
+    snapshot = await snapshotDatabase(db);
+  } catch (e) {
+    const message = 'Could not read the database: ' + errText(e);
+    await recordLogs([
+      localRow({ status: 'Failed', location: LOCAL_DIR[type], message }),
+      cloudRow({ status: 'Failed', location: 'Supabase Storage › backups', message }),
+    ]);
+    throw new BackupError(message);
   }
 
-  const file = await uniquePath(INCREMENTAL_DIR, 'ekabarangay_incremental_' + stamp(createdAt));
-  const doc = {
-    backup_type: 'incremental',
-    app: 'E-Kabarangay',
-    created_at: createdAt.toISOString(),
-    trigger,
-    source: process.env.SUPABASE_URL,
-    // when there is no earlier backup, this file holds every row (baseline)
-    baseline: !prev,
-    since: prev ? { backup_type: prev.backup_type, created_at: prev.created_at, file: prev.file } : null,
-    changed_rows: changed,
-    deleted_rows: deleted,
-    tables,
+  const meta = { createdAt, trigger, source: process.env.SUPABASE_URL };
+  const doc = type === 'Full' ? buildFullDoc(snapshot, meta) : buildIncrementalDoc(snapshot, prev, meta);
+  const text = JSON.stringify(doc, null, 2);
+  const size = Buffer.byteLength(text);
+  const tableCount = snapshot.length;
+  const rowCount = type === 'Full' ? doc.total_rows : doc.changed_rows + doc.deleted_rows;
+  const stats = { table_count: tableCount, row_count: rowCount, size_bytes: size };
+
+  // 2. Local Laptop copy
+  const local = {};
+  try {
+    await ensureAllDirs();
+    local.file = await uniqueLocalPath(LOCAL_DIR[type], baseName);
+    await writeFileAtomic(local.file, text);
+    local.ok = true;
+  } catch (e) {
+    local.ok = false;
+    local.message = errText(e);
+  }
+
+  // 3. Cloud copy (Supabase Storage)
+  const cloud = {};
+  try {
+    cloud.path = await uploadToCloud(db, type, baseName, text);
+    cloud.ok = true;
+  } catch (e) {
+    cloud.ok = false;
+    cloud.message = errText(e);
+  }
+
+  // 4. Remember what was backed up, for the next incremental backup
+  if (local.ok || cloud.ok) {
+    try {
+      await fs.mkdir(STATE_DIR, { recursive: true });
+      await writeFileAtomic(STATE_FILE, JSON.stringify({
+        backup_type: type.toLowerCase(), created_at: createdAt.toISOString(),
+        file: local.ok ? local.file : cloud.path, tables: fingerprints(snapshot),
+      }));
+    } catch (e) {
+      await log('WARNING: could not save backup state (' + errText(e) + ').');
+    }
+  }
+
+  const extra = type === 'Incremental'
+    ? ` ${doc.changed_rows} added/changed, ${doc.deleted_rows} deleted rows${doc.baseline ? ' (baseline: no earlier backup)' : ''}.`
+    : ` ${tableCount} tables, ${rowCount} rows.`;
+
+  await recordLogs([
+    local.ok
+      ? localRow({ status: 'Success', location: local.file, file_name: path.basename(local.file), ...stats, message: (note ? note + ' ' : '') + extra.trim() })
+      : localRow({ status: 'Failed', location: LOCAL_DIR[type], file_name: baseName + '.json', message: local.message }),
+    cloud.ok
+      ? cloudRow({ status: 'Success', location: cloudLocation(cloud.path), storage_path: cloud.path, file_name: path.basename(cloud.path), ...stats, message: (note ? note + ' ' : '') + extra.trim() })
+      : cloudRow({ status: 'Failed', location: 'Supabase Storage › backups', file_name: baseName + '.json', message: cloud.message }),
+  ]);
+
+  const label = `${type.toUpperCase()} backup (${trigger}):`;
+  await log(`${label} local ${local.ok ? 'OK -> ' + local.file : 'FAILED: ' + local.message}; cloud ${cloud.ok ? 'OK -> ' + cloud.path : 'FAILED: ' + cloud.message};${extra}`);
+
+  if (!local.ok && !cloud.ok) throw new BackupError(`Local copy: ${local.message}\nCloud copy: ${cloud.message}`);
+  return {
+    file: local.ok ? local.file : null,
+    local, cloud,
+    tables: tableCount, rows: rowCount,
+    changed: doc.changed_rows, deleted: doc.deleted_rows, baseline: doc.baseline,
   };
-  await writeFileAtomic(file, JSON.stringify(doc, null, 2));
-  await saveState(snapshot, 'incremental', createdAt, file);
-  await log(`INCREMENTAL backup OK (${trigger}): ${changed} added/changed, ${deleted} deleted rows${prev ? '' : ' (baseline: no earlier backup)'} -> ${file}`);
-  return { file, changed, deleted, baseline: !prev };
 }
 
-async function saveState(snapshot, type, createdAt, file) {
-  const state = { backup_type: type, created_at: createdAt.toISOString(), file, tables: fingerprints(snapshot) };
-  await writeFileAtomic(STATE_FILE, JSON.stringify(state));
+export const runFullBackup = ({ trigger = 'manual' } = {}) => runBackup('Full', trigger);
+export const runIncrementalBackup = ({ trigger = 'scheduled', note = '' } = {}) => runBackup('Incremental', trigger, note);
+
+// ---------- daily 5:00 PM PHT incremental, with catch-up ----------
+//
+// The daily incremental belongs to the most recent 5:00 PM Philippine Time ("slot").
+// If the laptop was off/asleep or offline at 5:00 PM, the backup runs as soon as the laptop
+// is on AND the internet works again (e.g. 7:30 PM, or 10:00 AM the next day).
+// Called every minute by the backup service, and by Task Scheduler (5:00 PM, log-on, wake-up).
+// A lock file and the "last done slot" record make sure each slot is backed up only once.
+
+const SCHEDULE_FILE = path.join(STATE_DIR, 'schedule.json');
+const LOCK_FILE = path.join(STATE_DIR, 'incremental.lock');
+const SLOT_HOUR_PHT = 17;
+const PHT_MS = 8 * 3600 * 1000;
+const ON_TIME_MINUTES = 15; // started within 15 min of 5:00 PM = "on time", later = catch-up
+
+export function currentSlot(now = new Date()) {
+  const ph = new Date(now.getTime() + PHT_MS);
+  let slot = Date.UTC(ph.getUTCFullYear(), ph.getUTCMonth(), ph.getUTCDate(), SLOT_HOUR_PHT) - PHT_MS;
+  if (slot > now.getTime()) slot -= 24 * 3600 * 1000;
+  return new Date(slot);
+}
+
+async function lastDoneSlot() {
+  try {
+    const s = JSON.parse(await fs.readFile(SCHEDULE_FILE, 'utf8'));
+    return s.last_slot ? new Date(s.last_slot) : null;
+  } catch { return null; }
+}
+
+export async function isIncrementalDue(now = new Date()) {
+  const done = await lastDoneSlot();
+  return !done || done.getTime() < currentSlot(now).getTime();
+}
+
+// true when Supabase can be reached (any HTTP answer counts)
+export async function isOnline() {
+  const url = process.env.SUPABASE_URL;
+  if (!url) return false;
+  try {
+    await fetch(url.replace(/\/$/, '') + '/auth/v1/health', {
+      headers: { apikey: process.env.SUPABASE_ANON_KEY || process.env.SUPABASE_SERVICE_ROLE_KEY || '' },
+      signal: AbortSignal.timeout(8000),
+    });
+    return true;
+  } catch { return false; }
+}
+
+async function acquireLock() {
+  await fs.mkdir(STATE_DIR, { recursive: true });
+  try {
+    const h = await fs.open(LOCK_FILE, 'wx');
+    await h.writeFile(String(process.pid));
+    await h.close();
+    return true;
+  } catch (e) {
+    if (e.code !== 'EEXIST') throw e;
+    try {
+      const st = await fs.stat(LOCK_FILE);
+      if (Date.now() - st.mtimeMs > 30 * 60 * 1000) { // stale lock (crashed run)
+        await fs.unlink(LOCK_FILE).catch(() => {});
+        return acquireLock();
+      }
+    } catch { /* lock vanished meanwhile */ }
+    return false;
+  }
+}
+
+const phLabel = (d) => {
+  const p = new Date(d.getTime() + PHT_MS).toISOString();
+  return p.slice(0, 10) + ' 5:00 PM PHT';
+};
+
+// Runs the daily incremental if its 5:00 PM slot has not been backed up yet.
+// Returns { status: 'not-due' | 'offline' | 'busy' | 'done' | 'failed', ... }
+export async function runDueIncremental({ source = 'service' } = {}) {
+  const now = new Date();
+  if (!(await isIncrementalDue(now))) return { status: 'not-due' };
+  if (!(await isOnline())) return { status: 'offline' };
+  if (!(await acquireLock())) return { status: 'busy' };
+  try {
+    if (!(await isIncrementalDue(new Date()))) return { status: 'not-due' }; // done by another runner meanwhile
+    const slot = currentSlot(new Date());
+    const late = Date.now() - slot.getTime() > ON_TIME_MINUTES * 60 * 1000;
+    const trigger = late ? 'catch-up' : 'scheduled';
+    const note = late ? `Catch-up for the missed ${phLabel(slot)} backup (laptop was off, asleep or offline at 5:00 PM).` : '';
+    try {
+      const r = await runIncrementalBackup({ trigger, note });
+      await writeFileAtomic(SCHEDULE_FILE, JSON.stringify({ last_slot: slot.toISOString(), done_at: new Date().toISOString(), trigger, source }));
+      return { status: 'done', slot, trigger, ...r };
+    } catch (e) {
+      return { status: 'failed', slot, message: errText(e) };
+    }
+  } finally {
+    await fs.unlink(LOCK_FILE).catch(() => {});
+  }
 }

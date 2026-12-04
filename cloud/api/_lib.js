@@ -64,8 +64,16 @@ export async function callGemini(models, requestBody, retryStatuses) {
       lastErrorMessage = 'Connection error: ' + e.message;
       continue;
     }
-    const text = decoded?.candidates?.[0]?.content?.parts?.[0]?.text;
-    if (httpCode === 200 && text !== undefined) return { ok: true, text };
+    // Newer models may split the answer into several parts (and may add "thought" parts):
+    // join every visible text part instead of reading only parts[0].
+    const parts = decoded?.candidates?.[0]?.content?.parts || [];
+    const text = parts.filter((p) => typeof p.text === 'string' && !p.thought).map((p) => p.text).join('');
+    if (httpCode === 200 && text.trim() !== '') return { ok: true, text };
+    if (httpCode === 200) {
+      const reason = decoded?.candidates?.[0]?.finishReason || decoded?.promptFeedback?.blockReason || 'empty response';
+      lastErrorMessage = `The AI returned no answer (${reason}).`;
+      continue;   // try the next model
+    }
     if (decoded?.error?.message) lastErrorMessage = decoded.error.message;
     if (!retryStatuses.includes(httpCode)) break;
   }

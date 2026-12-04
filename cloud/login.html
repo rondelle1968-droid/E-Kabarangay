@@ -39,6 +39,8 @@
         };
     </script>
     <link rel="stylesheet" href="responsive.css">
+    <link rel="icon" type="image/png" href="favicon.png">
+    <link rel="apple-touch-icon" href="apple-touch-icon.png">
 </head>
 <body>
 <div class="split-container">
@@ -57,5 +59,43 @@
 </div>
 
 <script type="module" src="dist/react-login.js"></script>
+<script>
+    // Keep the browser from auto-filling the username/password with the last saved
+    // (e.g. last registered) account. The fields stay read-only until the user clicks
+    // them, so the password manager cannot fill them in on page load.
+    (function () {
+        function lock(form) {
+            if (form.dataset.noAutofill) return;
+            form.dataset.noAutofill = '1';
+            form.setAttribute('autocomplete', 'off');
+            const user = form.querySelector('input[name="username"]');
+            const pass = form.querySelector('input[name="password"]');
+            [user, pass].forEach(function (inp) {
+                if (!inp) return;
+                inp.setAttribute('autocomplete', inp === pass ? 'new-password' : 'off');
+                inp.setAttribute('autocapitalize', 'off');
+                inp.setAttribute('spellcheck', 'false');
+                inp.setAttribute('data-lpignore', 'true');
+                inp.readOnly = true;
+                inp.value = '';
+                const unlock = function () { inp.readOnly = false; };
+                inp.addEventListener('focus', unlock);
+                inp.addEventListener('pointerdown', unlock);
+            });
+            // clear anything the browser filled before the attributes were applied
+            [50, 300, 800].forEach(function (ms) {
+                setTimeout(function () {
+                    [user, pass].forEach(function (inp) {
+                        if (inp && inp.readOnly && inp.value) inp.value = '';
+                    });
+                }, ms);
+            });
+        }
+        const root = document.getElementById('react-login-root');
+        const find = function () { const f = root.querySelector('form'); if (f) lock(f); };
+        new MutationObserver(find).observe(root, { childList: true, subtree: true });
+        find();
+    })();
+</script>
 </body>
 </html>

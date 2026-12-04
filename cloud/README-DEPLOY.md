@@ -69,7 +69,7 @@ cloud/
    - Keep Email enabled.
    - "Confirm email" can stay on or off. Accounts are created already confirmed, the same as before, when nobody had to verify an email.
    - Leave "Secure password change" **off**. The Change Password page already asks for the old password.
-5. Under **Authentication → URL Configuration**, set **Site URL** to your Vercel URL once you have it (for example `https://e-kabarangay.vercel.app`).
+5. Under **Authentication → URL Configuration**, set **Site URL** to your Vercel URL once you have it (currently `https://e-kabarangay3.vercel.app`; the old `https://e-kabarangay.vercel.app` redirects there via `vercel.json`).
 
 ### Copy the existing uploaded files
 
@@ -157,23 +157,51 @@ To test on your own machine without XAMPP, copy `.env.example` to `.env.local`, 
 
 ## Database backups (barangay PC)
 
-Backups are saved on the barangay PC, not on Vercel. Run this once on that PC, from `cloud/` (it is safe to re-run):
+Every backup is saved to **two destinations**: the barangay laptop (`C:\E-kabarangay_Backup`) and the
+cloud (private Supabase Storage bucket `backups`). Run this once on the laptop, from `cloud/`
+(safe to re-run, and re-run it after updating the backup scripts so the service reloads):
 
 ```powershell
 powershell -ExecutionPolicy Bypass -File scripts\backup\setup-backup.ps1
 ```
 
-| What | Where it saves | When it runs |
-|---|---|---|
-| Full backup (admin **Backup** button, under Log out) | `C:\E-kabarangay_Backup\Full Backup` | When an admin clicks the button |
-| Incremental backup (rows added, changed or deleted since the last backup) | `C:\E-kabarangay_Backup\Incremental Backup` | Task Scheduler, Monday to Saturday at 5:00 PM. If the PC was off at 5:00 PM, it runs as soon as the PC is on again. |
+| What | Local Laptop | Cloud (Supabase Storage) | When it runs |
+|---|---|---|---|
+| Full backup (admin **Backup** button, under Log out) | `C:\E-kabarangay_Backup\Full Backup\E-Kabarangay_Full Backup_<YYYY-MM-DD>_<HH-MM-SS>.json` | `backups/full/...` | When an admin clicks the button |
+| Incremental backup (rows added, changed or deleted since the last backup) | `C:\E-kabarangay_Backup\Incremental Backup\E-Kabarangay Incremental_Backup_<YYYY-MM-DD>_<HH-MM-SS>.json` | `backups/incremental/...` | Every day at 5:00 PM Philippine Time. If the laptop was off, asleep or offline at 5:00 PM, it runs as soon as the laptop is on **and** the internet works (catch-up), e.g. 7:30 PM or 10:00 AM the next day. Once per day only. |
+
+- Catch-up: the backup service checks every minute whether the last 5:00 PM slot is backed up
+  (`C:\E-kabarangay_Backup\.state\schedule.json`); Task Scheduler runs `backup.mjs due 90` at 5:00 PM,
+  at log-on and on wake-up from sleep/hibernate. A lock file prevents double runs. While offline it waits
+  quietly; after a failed attempt it retries every 15 minutes. Several missed days produce one catch-up
+  backup containing all changes since the last backup.
+
+File-name dates/times are Philippine Time (UTC+8).
 
 - The button calls a small local service (`scripts/backup/backup-agent.mjs`, `127.0.0.1:47615`).
   It starts when Windows logs on, and it accepts requests only from a logged-in admin.
-  If the service isn't running, the button tells you how to start it.
+  If the service isn't running, the button still saves the **cloud** copy through `/api/backup` (Vercel)
+  and records the local copy as Failed in Backup Logs.
+- **Backup Logs** (button right of the navigation bar in `admin_portal.html`): history of every backup with
+  type, status, destination (Cloud / Local Laptop), location and Philippine date/time, read from
+  `public.backup_logs`. Cloud copies can be downloaded from there.
+- Log rows that can't be sent (laptop offline) wait in `C:\E-kabarangay_Backup\.state\pending-logs.json`
+  and are sent on the next run or service start.
 - Manual runs: `node scripts/backup/backup.mjs full` or `node scripts/backup/backup.mjs incremental`.
-- Each run is logged in `C:\E-kabarangay_Backup\backup.log`. The service reads its keys from `cloud/.env.local`.
-- Requires `supabase/fix-006-backup-catalog.sql`.
+- Each run is also logged in `C:\E-kabarangay_Backup\backup.log`. The service reads its keys from `cloud/.env.local`.
+- Requires `supabase/fix-006-backup-catalog.sql` and `supabase/fix-007-backup-logs.sql`.
+- Free tier: Supabase Storage gives 1 GB; one full backup is ~0.1 MB today, so years of daily backups fit.
+
+### Restore (Backup Logs → ↺ Restore)
+- Restore from a **Cloud** copy (↺ button on its row) or from **laptop files** ("Restore from laptop file").
+  An Incremental restore point is rebuilt from its Full backup plus every incremental after it.
+- Preview shows, per table, how many records will be added / updated / deleted; choose tables and a mode:
+  **Merge** (bring back deleted/changed records, keep newer ones) or **Replace** (tables become exactly like the
+  backup; newer records are deleted; administrator accounts are never deleted). Type `RESTORE` to confirm.
+- Before restoring, `/api/restore` saves a safety Full backup (`..._before-restore.json`) to the cloud; restore it to undo.
+- The restore runs in one transaction (`ek_restore_apply`, `supabase/fix-008-restore.sql`): all or nothing.
+  Triggers are paused so no fake audit/document log entries are created. `backup_logs` is never restored.
+- Not in backups: Supabase Auth logins (accounts keep their current login link) and Storage files (pictures).
 
 ---
 

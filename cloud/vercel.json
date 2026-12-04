@@ -1,7 +1,19 @@
 {
   "$schema": "https://openapi.vercel.sh/vercel.json",
   "framework": null,
+  "functions": {
+    "api/backup.js": { "maxDuration": 60 },
+    "api/restore.js": { "maxDuration": 60 },
+    "api/admin-ai.js": { "maxDuration": 60 },
+    "api/ai.js": { "maxDuration": 60 }
+  },
   "redirects": [
+    {
+      "source": "/:path*",
+      "has": [{ "type": "host", "value": "e-kabarangay.vercel.app" }],
+      "destination": "https://e-kabarangay3.vercel.app/:path*",
+      "permanent": false
+    },
     { "source": "/", "destination": "/login.html", "permanent": false }
   ],
   "rewrites": [
